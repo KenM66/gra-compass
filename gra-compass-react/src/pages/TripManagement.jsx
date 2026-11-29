@@ -487,24 +487,50 @@ const TripManagement = () => {
     }
   };
 
-  const handleToggleActive = (selectionId, sessionId) => {
-    const updatedSelections = selections.map((selection) =>
-      selection.id === selectionId
-        ? {
-            ...selection,
-            sessions: selection.sessions.map((session) =>
-              session.id === sessionId
-                ? {
-                    ...session,
-                    active: !session.active,
-                  }
-                : session,
-            ),
-          }
-        : selection,
+  const handleToggleActive = async (selectionId, sessionId) => {
+    const selection = storedSelections?.find((item) => item.id === selectionId);
+
+    const currentSession = selection?.sessions.find(
+      (session) => session.id === sessionId,
     );
 
-    setSelections(updatedSelections);
+    if (!currentSession) {
+      alert("Session not found.");
+      return false;
+    }
+
+    try {
+      const response = await fetch(
+        `http://localhost:8080/api/trips/${tripId}/activities/${selectionId}/sessions/${sessionId}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            id: currentSession.id,
+            date: currentSession.date,
+            time: currentSession.time,
+            maxCapacity: currentSession.maxCapacity,
+            active: !currentSession.active,
+          }),
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          `Failed to update session status (HTTP ${response.status}).`,
+        );
+      }
+
+      await dispatch(fetchActivities(tripId)).unwrap();
+      setSelectionEdits(null);
+
+      return true;
+    } catch (error) {
+      alert(error.message);
+      return false;
+    }
   };
 
   const handlePauseRegistrations = () => {

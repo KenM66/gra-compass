@@ -42,6 +42,8 @@ const renderTripManagement = ({
   initialEntry = "/trips/1/manage",
   mutationResponse = {},
   testActivities = selectionsByTrip[1] || [],
+  sessionUpdateStatus = 200,
+  sessionUpdateGate = null,
 } = {}) => {
   let savedActivities = structuredClone(testActivities);
   vi.stubGlobal(
@@ -122,23 +124,37 @@ const renderTripManagement = ({
 
         const sessionId = requestUrl.split("/sessions/")[1];
 
-        savedActivities = savedActivities.map((activity) =>
-          String(activity.id) === activityId
-            ? {
-                ...activity,
-                sessions: activity.sessions.map((session) =>
-                  String(session.id) === sessionId
-                    ? { ...session, ...body }
-                    : session,
-                ),
-              }
-            : activity,
-        );
+        const completeUpdate = () => {
+          if (sessionUpdateStatus >= 400) {
+            return {
+              ok: false,
+              status: sessionUpdateStatus,
+            };
+          }
 
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(body),
-        });
+          savedActivities = savedActivities.map((activity) =>
+            String(activity.id) === activityId
+              ? {
+                  ...activity,
+                  sessions: activity.sessions.map((session) =>
+                    String(session.id) === sessionId
+                      ? { ...session, ...body }
+                      : session,
+                  ),
+                }
+              : activity,
+          );
+
+          return {
+            ok: true,
+            status: sessionUpdateStatus,
+            json: () => Promise.resolve(body),
+          };
+        };
+
+        return sessionUpdateGate
+          ? sessionUpdateGate.then(completeUpdate)
+          : Promise.resolve(completeUpdate());
       }
 
       if (
@@ -899,52 +915,271 @@ describe("TripManagement", () => {
       }),
     ).not.toBeInTheDocument();
   });
-  test("deactivates an active session", async () => {
+  test("deactivates an active session and persists the status", async () => {
     const user = userEvent.setup();
+    const testActivities = activitiesWithReservations(0);
+    const activity = testActivities[0];
+    const session = activity.sessions[0];
 
-    renderTripManagement({
+    session.active = true;
+
+    const { store } = renderTripManagement({
+      testActivities,
       initialEntry: "/trips/1/manage?tab=selections",
     });
 
-    const deactivateButtons = screen.getAllByRole("button", {
-      name: "Deactivate",
-    });
+    const card = screen.getByText(activity.name).closest(".selection-card");
 
-    await user.click(deactivateButtons[0]);
-
-    expect(screen.getAllByText("Inactive").length).toBeGreaterThan(0);
+    await user.click(within(card).getByRole("button", { name: "Deactivate" }));
 
     expect(
-      screen.getAllByRole("button", {
-        name: "Activate",
-      }).length,
-    ).toBeGreaterThan(0);
-  });
-  test("activates an inactive session", async () => {
-    const user = userEvent.setup();
+      await within(card).findByRole("button", { name: "Activate" }),
+    ).toBeEnabled();
 
-    renderTripManagement({
+    expect(within(card).getByText("Status:").parentElement).toHaveTextContent(
+      "Status: Inactive",
+    );
+
+    expect(fetch).toHaveBeenCalledWith(
+      `http://localhost:8080/api/trips/1/activities/${activity.id}/sessions/${session.id}`,
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          id: session.id,
+          date: session.date,
+          time: session.time,
+          maxCapacity: session.maxCapacity,
+          active: false,
+        }),
+      },
+    );
+
+    expect(store.getState().activities.byTrip[1][0].sessions[0].active).toBe(
+      false,
+    );
+  });
+
+  test("activates an inactive session and persists the status", async () => {
+    const user = userEvent.setup();
+    const testActivities = activitiesWithReservations(0);
+    const activity = testActivities[0];
+    const session = activity.sessions[0];
+
+    session.active = false;
+
+    const { store } = renderTripManagement({
+      testActivities,
       initialEntry: "/trips/1/manage?tab=selections",
     });
 
-    const activateButton = screen.getByRole("button", {
-      name: "Activate",
+    const card = screen.getByText(activity.name).closest(".selection-card");
+
+    await user.click(within(card).getByRole("button", { name: "Activate" }));
+
+    expect(
+      await within(card).findByRole("button", { name: "Deactivate" }),
+    ).toBeEnabled();
+
+    expect(within(card).getByText("Status:").parentElement).toHaveTextContent(
+      "Status: Active",
+    );
+
+    expect(fetch).toHaveBeenCalledWith(
+      `http://localhost:8080/api/trips/1/activities/${activity.id}/sessions/${session.id}`,
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          id: session.id,
+          date: session.date,
+          time: session.time,
+          maxCapacity: session.maxCapacity,
+          active: true,
+        }),
+      },
+    );
+
+    expect(store.getState().activities.byTrip[1][0].sessions[0].active).toBe(
+      true,
+    );
+  });
+
+  test("preserves session details and reservations when toggling active status", async () => {
+    const user = userEvent.setup();
+    const testActivities = activitiesWithReservations(3);
+    const activity = testActivities[0];
+    const session = activity.sessions[0];
+
+    session.active = true;
+
+    const originalActivities = structuredClone(testActivities);
+
+    const { store } = renderTripManagement({
+      testActivities,
+      initialEntry: "/trips/1/manage?tab=selections",
     });
 
-    await user.click(activateButton);
+    const card = screen.getByText(activity.name).closest(".selection-card");
+
+    await user.click(within(card).getByRole("button", { name: "Deactivate" }));
+
+    await waitFor(() => {
+      expect(
+        within(card).getByRole("button", { name: "Activate" }),
+      ).toBeEnabled();
+    });
+
+    originalActivities[0].sessions[0].active = false;
+
+    expect(store.getState().activities.byTrip[1]).toEqual(originalActivities);
 
     expect(
-      screen.queryByRole("button", {
-        name: "Activate",
-      }),
-    ).not.toBeInTheDocument();
+      within(card).getByText("Registered:").parentElement,
+    ).toHaveTextContent("Registered: 3");
 
     expect(
-      screen.getAllByRole("button", {
-        name: "Deactivate",
-      }).length,
-    ).toBeGreaterThan(0);
+      within(card).getByText("Remaining:").parentElement,
+    ).toHaveTextContent(`Remaining: ${session.maxCapacity - 3}`);
   });
+
+  test("preserves the original status when the toggle request fails", async () => {
+    const user = userEvent.setup();
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+
+    try {
+      const testActivities = activitiesWithReservations(0);
+      const activity = testActivities[0];
+
+      activity.sessions[0].active = true;
+
+      const { store } = renderTripManagement({
+        testActivities,
+        sessionUpdateStatus: 500,
+        initialEntry: "/trips/1/manage?tab=selections",
+      });
+
+      const card = screen.getByText(activity.name).closest(".selection-card");
+
+      await user.click(
+        within(card).getByRole("button", { name: "Deactivate" }),
+      );
+
+      await waitFor(() => {
+        expect(alertSpy).toHaveBeenCalledWith(
+          "Failed to update session status (HTTP 500).",
+        );
+
+        expect(
+          within(card).getByRole("button", { name: "Deactivate" }),
+        ).toBeEnabled();
+      });
+
+      expect(within(card).getByText("Status:").parentElement).toHaveTextContent(
+        "Status: Active",
+      );
+
+      expect(store.getState().activities.byTrip[1]).toEqual(testActivities);
+    } finally {
+      alertSpy.mockRestore();
+    }
+  });
+
+  test("prevents duplicate toggle requests while saving", async () => {
+    const user = userEvent.setup();
+    const testActivities = activitiesWithReservations(0);
+    const activity = testActivities[0];
+
+    activity.sessions[0].active = true;
+
+    let completeRequest;
+
+    const sessionUpdateGate = new Promise((resolve) => {
+      completeRequest = resolve;
+    });
+
+    renderTripManagement({
+      testActivities,
+      sessionUpdateGate,
+      initialEntry: "/trips/1/manage?tab=selections",
+    });
+
+    const card = screen.getByText(activity.name).closest(".selection-card");
+
+    await user.click(within(card).getByRole("button", { name: "Deactivate" }));
+
+    const savingButton = within(card).getByRole("button", {
+      name: "Saving...",
+    });
+
+    expect(savingButton).toBeDisabled();
+
+    expect(within(card).getByText("Status:").parentElement).toHaveTextContent(
+      "Status: Active",
+    );
+
+    await user.click(savingButton);
+
+    const putRequests = fetch.mock.calls.filter(
+      ([, options]) => options?.method === "PUT",
+    );
+
+    expect(putRequests).toHaveLength(1);
+
+    completeRequest();
+
+    await waitFor(() => {
+      expect(
+        within(card).getByRole("button", { name: "Activate" }),
+      ).toBeEnabled();
+    });
+  });
+
+  test("retains the persisted status when returning to trip selections", async () => {
+    const user = userEvent.setup();
+    const testActivities = activitiesWithReservations(0);
+    const activity = testActivities[0];
+
+    activity.sessions[0].active = true;
+
+    renderTripManagement({
+      testActivities,
+      initialEntry: "/trips/1/manage?tab=selections",
+    });
+
+    const card = screen.getByText(activity.name).closest(".selection-card");
+
+    await user.click(within(card).getByRole("button", { name: "Deactivate" }));
+
+    await waitFor(() => {
+      expect(
+        within(card).getByRole("button", { name: "Activate" }),
+      ).toBeEnabled();
+    });
+
+    await user.click(screen.getByRole("button", { name: "Registrations" }));
+
+    expect(screen.queryByText(activity.name)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Trip Selections" }));
+
+    const reopenedCard = screen
+      .getByText(activity.name)
+      .closest(".selection-card");
+
+    expect(
+      within(reopenedCard).getByText("Status:").parentElement,
+    ).toHaveTextContent("Status: Inactive");
+
+    expect(
+      within(reopenedCard).getByRole("button", { name: "Activate" }),
+    ).toBeEnabled();
+  });
+
   test("requires a date and time when adding a session", async () => {
     const user = userEvent.setup();
     const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});

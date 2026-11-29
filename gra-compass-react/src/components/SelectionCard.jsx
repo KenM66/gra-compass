@@ -24,6 +24,7 @@ const SelectionCard = ({
   const [selectedSessionId, setSelectedSessionId] = useState(
     selection.sessions?.[0]?.id,
   );
+  const [isTogglingActive, setIsTogglingActive] = useState(false);
 
   const handleEditClick = (session) => {
     setEditingId(session.id);
@@ -237,11 +238,27 @@ const SelectionCard = ({
                       ? "deactivate-button"
                       : "activate-button"
                   }
-                  onClick={() =>
-                    handleToggleActive(selection.id, selectedSession.id)
-                  }
+                  disabled={isTogglingActive}
+                  onClick={async () => {
+                    if (isTogglingActive) return;
+
+                    setIsTogglingActive(true);
+
+                    try {
+                      await handleToggleActive(
+                        selection.id,
+                        selectedSession.id,
+                      );
+                    } finally {
+                      setIsTogglingActive(false);
+                    }
+                  }}
                 >
-                  {selectedSession.active ? "Deactivate" : "Activate"}
+                  {isTogglingActive
+                    ? "Saving..."
+                    : selectedSession.active
+                      ? "Deactivate"
+                      : "Activate"}
                 </button>
 
                 <p>
