@@ -428,6 +428,63 @@ const TripManagement = () => {
     }
   };
 
+  const handleDeleteActivity = async (selectionId) => {
+    const selection = storedSelections?.find((item) => item.id === selectionId);
+
+    if (!selection) {
+      alert("Activity not found.");
+      return false;
+    }
+
+    if (!Array.isArray(selection.sessions) || selection.sessions.length !== 0) {
+      alert("All sessions must be deleted before deleting this excursion.");
+      return false;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to permanently delete "${selection.name}"?`,
+    );
+
+    if (!confirmed) {
+      return false;
+    }
+
+    try {
+      const response = await fetch(
+        `http://localhost:8080/api/trips/${tripId}/activities/${selectionId}`,
+        {
+          method: "DELETE",
+        },
+      );
+
+      if (response.status === 404) {
+        alert("This excursion could not be found.");
+        return false;
+      }
+
+      if (response.status === 409) {
+        alert(
+          "This excursion cannot be deleted because it still has sessions or traveler or guest reservations.",
+        );
+        return false;
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          `Failed to delete excursion (HTTP ${response.status}).`,
+        );
+      }
+
+      await dispatch(fetchActivities(tripId)).unwrap();
+      setSelectionEdits(null);
+
+      return true;
+    } catch (error) {
+      alert(error.message);
+      return false;
+    }
+  };
+
   const handleDeleteSelection = async (selectionId, sessionId) => {
     const selection = selections.find((item) => item.id === selectionId);
 
@@ -877,6 +934,7 @@ const TripManagement = () => {
               setSelectedSessionIds={setSelectedSessionIds}
               handleSaveSelectionEdit={handleSaveSelectionEdit}
               handleDeleteSelection={handleDeleteSelection}
+              handleDeleteActivity={handleDeleteActivity}
               handleToggleActive={handleToggleActive}
               handleAddSession={handleAddSession}
               handleSaveEdit={handleSaveEdit}

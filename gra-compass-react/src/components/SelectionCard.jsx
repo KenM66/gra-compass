@@ -5,6 +5,7 @@ const SelectionCard = ({
   handleSaveEdit,
   handleSaveSelectionEdit,
   handleDeleteSelection,
+  handleDeleteActivity,
   handleToggleActive,
   handleAddSession,
   getSessionRegistrationCount,
@@ -25,6 +26,7 @@ const SelectionCard = ({
     selection.sessions?.[0]?.id,
   );
   const [isTogglingActive, setIsTogglingActive] = useState(false);
+  const [isDeletingActivity, setIsDeletingActivity] = useState(false);
 
   const handleEditClick = (session) => {
     setEditingId(session.id);
@@ -271,10 +273,34 @@ const SelectionCard = ({
           <div className="selection-actions">
             <button
               className="edit-button"
+              disabled={isDeletingActivity}
               onClick={() => setAddingSessionToId(selection.id)}
             >
               Add Session
             </button>
+
+            {selection.sessions?.length === 0 && (
+              <button
+                type="button"
+                className="delete-button"
+                disabled={
+                  isDeletingActivity || addingSessionToId === selection.id
+                }
+                onClick={async () => {
+                  if (isDeletingActivity) return;
+
+                  setIsDeletingActivity(true);
+
+                  try {
+                    await handleDeleteActivity(selection.id);
+                  } finally {
+                    setIsDeletingActivity(false);
+                  }
+                }}
+              >
+                {isDeletingActivity ? "Deleting..." : "Delete Excursion"}
+              </button>
+            )}
           </div>
           {addingSessionToId === selection.id && (
             <div className="add-session-form">

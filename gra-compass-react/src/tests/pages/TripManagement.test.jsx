@@ -44,6 +44,8 @@ const renderTripManagement = ({
   testActivities = selectionsByTrip[1] || [],
   sessionUpdateStatus = 200,
   sessionUpdateGate = null,
+  activityDeleteStatus = 204,
+  activityDeleteGate = null,
 } = {}) => {
   let savedActivities = structuredClone(testActivities);
   vi.stubGlobal(
@@ -182,7 +184,34 @@ const renderTripManagement = ({
           status: 204,
         });
       }
+      if (
+        /\/activities\/[^/]+$/.test(requestUrl) &&
+        options?.method === "DELETE"
+      ) {
+        const activityId = requestUrl.split("/activities/")[1];
 
+        const completeDeletion = () => {
+          if (activityDeleteStatus >= 400) {
+            return {
+              ok: false,
+              status: activityDeleteStatus,
+            };
+          }
+
+          savedActivities = savedActivities.filter(
+            (activity) => String(activity.id) !== activityId,
+          );
+
+          return {
+            ok: true,
+            status: activityDeleteStatus,
+          };
+        };
+
+        return activityDeleteGate
+          ? activityDeleteGate.then(completeDeletion)
+          : Promise.resolve(completeDeletion());
+      }
       return Promise.resolve({
         ok: true,
         json: () => Promise.resolve(mutationResponse),
@@ -229,6 +258,51 @@ const renderTripManagement = ({
 
   return { store };
 };
+
+const createDeletionTestActivities = () => [
+  {
+    id: "empty-activity",
+    type: "Excursion",
+    name: "Island Sightseeing Tour",
+    sessions: [],
+  },
+  {
+    id: "occupied-activity",
+    type: "Excursion",
+    name: "Catamaran Adventure",
+    sessions: [
+      {
+        id: 101,
+        date: "2027-03-09",
+        time: "10:00",
+        maxCapacity: 25,
+        reservedCount: 3,
+        active: true,
+      },
+    ],
+  },
+  {
+    id: "inactive-activity",
+    type: "Excursion",
+    name: "Pirate Adventure",
+    sessions: [
+      {
+        id: 102,
+        date: "2027-03-10",
+        time: "14:00",
+        maxCapacity: 20,
+        reservedCount: 0,
+        active: false,
+      },
+    ],
+  },
+];
+
+const activityDeleteUrl =
+  "http://localhost:8080/api/trips/1/activities/empty-activity";
+
+const getActivityCard = (name) =>
+  screen.getByText(name).closest(".selection-card");
 
 describe("TripManagement", () => {
   test("displays the trip summary", () => {
@@ -1689,6 +1763,474 @@ describe("TripManagement", () => {
       );
     } finally {
       alertSpy.mockRestore();
+    }
+  });
+
+  test("only displays Delete Excursion for activities without sessions", () => {
+    renderTripManagement({
+      testActivities: createDeletionTestActivities(),
+      initialEntry: "/trips/1/manage?tab=selections",
+    });
+
+    const emptyCard = getActivityCard("Island Sightseeing Tour");
+    const occupiedCard = getActivityCard("Catamaran Adventure");
+    const inactiveCard = getActivityCard("Pirate Adventure");
+
+    expect(
+      within(emptyCard).getByText("No sessions available."),
+    ).toBeInTheDocument();
+
+    expect(
+      within(emptyCard).getByRole("button", {
+        name: "Delete Excursion",
+      }),
+    ).toBeEnabled();
+
+    expect(
+      within(emptyCard).getByRole("button", {
+        name: "Add Session",
+      }),
+    ).toBeEnabled();
+
+    expect(
+      within(occupiedCard).queryByRole("button", {
+        name: "Delete Excursion",
+      }),
+    ).not.toBeInTheDocument();
+
+    expect(
+      within(inactiveCard).queryByRole("button", {
+        name: "Delete Excursion",
+      }),
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getAllByRole("button", {
+        name: "Delete Excursion",
+      }),
+    ).toHaveLength(1);
+  });
+
+  test("retains an excursion after deleting its last session", async () => {
+    const user = userEvent.setup();
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    try {
+      const testActivities = createDeletionTestActivities();
+
+      const { store } = renderTripManagement({
+        testActivities,
+        initialEntry: "/trips/1/manage?tab=selections",
+      });
+
+      const card = getActivityCard("Pirate Adventure");
+
+      await user.click(
+        within(card).getByRole("button", {
+          name: "Delete Session",
+        }),
+      );
+
+      expect(
+        await within(card).findByRole("button", {
+          name: "Delete Excursion",
+        }),
+      ).toBeEnabled();
+
+      expect(within(card).getByText("Pirate Adventure")).toBeInTheDocument();
+
+      expect(
+        within(card).getByText("No sessions available."),
+      ).toBeInTheDocument();
+
+      expect(
+        within(card).getByRole("button", {
+          name: "Add Session",
+        }),
+      ).toBeEnabled();
+
+      expect(
+        store
+          .getState()
+          .activities.byTrip[1].find(
+            (activity) => activity.id === "inactive-activity",
+          ).sessions,
+      ).toEqual([]);
+
+      expect(store.getState().activities.byTrip[1]).toHaveLength(3);
+
+      expect(fetch).toHaveBeenCalledWith(
+        "http://localhost:8080/api/trips/1/activities/inactive-activity/sessions/102",
+        { method: "DELETE" },
+      );
+
+      expect(fetch).not.toHaveBeenCalledWith(
+        "http://localhost:8080/api/trips/1/activities/inactive-activity",
+        { method: "DELETE" },
+      );
+    } finally {
+      confirmSpy.mockRestore();
+    }
+  });
+
+  test("hides Delete Excursion after adding a replacement session", async () => {
+    const user = userEvent.setup();
+
+    const { store } = renderTripManagement({
+      testActivities: createDeletionTestActivities(),
+      initialEntry: "/trips/1/manage?tab=selections",
+    });
+
+    const card = getActivityCard("Island Sightseeing Tour");
+
+    await user.click(
+      within(card).getByRole("button", {
+        name: "Add Session",
+      }),
+    );
+
+    const form = card.querySelector(".add-session-form");
+
+    await user.type(form.querySelector('input[type="date"]'), "2027-03-11");
+
+    await user.type(form.querySelector('input[type="time"]'), "15:30");
+
+    await user.type(within(form).getByPlaceholderText("Max capacity"), "25");
+
+    await user.click(
+      within(form).getByRole("button", {
+        name: "Add Session",
+      }),
+    );
+
+    await waitFor(() => {
+      expect(
+        within(card).queryByRole("button", {
+          name: "Delete Excursion",
+        }),
+      ).not.toBeInTheDocument();
+
+      expect(
+        within(card).getByRole("button", {
+          name: "Delete Session",
+        }),
+      ).toBeInTheDocument();
+    });
+
+    const activity = store
+      .getState()
+      .activities.byTrip[1].find((item) => item.id === "empty-activity");
+
+    expect(activity.sessions).toHaveLength(1);
+
+    expect(activity.sessions[0]).toMatchObject({
+      id: 201,
+      date: "2027-03-11",
+      time: "15:30",
+      maxCapacity: 25,
+      reservedCount: 0,
+      active: true,
+    });
+  });
+
+  test("does not delete an excursion when confirmation is canceled", async () => {
+    const user = userEvent.setup();
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+
+    try {
+      const testActivities = createDeletionTestActivities();
+
+      const { store } = renderTripManagement({
+        testActivities,
+        initialEntry: "/trips/1/manage?tab=selections",
+      });
+
+      const card = getActivityCard("Island Sightseeing Tour");
+
+      await user.click(
+        within(card).getByRole("button", {
+          name: "Delete Excursion",
+        }),
+      );
+
+      expect(confirmSpy).toHaveBeenCalledWith(
+        'Are you sure you want to permanently delete "Island Sightseeing Tour"?',
+      );
+
+      expect(fetch).not.toHaveBeenCalledWith(activityDeleteUrl, {
+        method: "DELETE",
+      });
+
+      expect(card).toBeInTheDocument();
+
+      expect(
+        within(card).getByRole("button", {
+          name: "Delete Excursion",
+        }),
+      ).toBeEnabled();
+
+      expect(store.getState().activities.byTrip[1]).toEqual(testActivities);
+    } finally {
+      confirmSpy.mockRestore();
+    }
+  });
+
+  test("deletes an empty excursion and preserves unrelated activities", async () => {
+    const user = userEvent.setup();
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    try {
+      const testActivities = createDeletionTestActivities();
+
+      const { store } = renderTripManagement({
+        testActivities,
+        initialEntry: "/trips/1/manage?tab=selections",
+      });
+
+      const card = getActivityCard("Island Sightseeing Tour");
+
+      await user.click(
+        within(card).getByRole("button", {
+          name: "Delete Excursion",
+        }),
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.queryByText("Island Sightseeing Tour"),
+        ).not.toBeInTheDocument();
+      });
+
+      expect(confirmSpy).toHaveBeenCalledWith(
+        'Are you sure you want to permanently delete "Island Sightseeing Tour"?',
+      );
+
+      expect(fetch).toHaveBeenCalledWith(activityDeleteUrl, {
+        method: "DELETE",
+      });
+
+      const deleteRequestIndex = fetch.mock.calls.findIndex(
+        ([url, options]) =>
+          url === activityDeleteUrl && options?.method === "DELETE",
+      );
+
+      expect(deleteRequestIndex).toBeGreaterThanOrEqual(0);
+
+      const subsequentRequests = fetch.mock.calls.slice(deleteRequestIndex + 1);
+
+      expect(
+        subsequentRequests.some(
+          ([url, options]) =>
+            url === "http://localhost:8080/api/trips/1/activities" &&
+            !options?.method,
+        ),
+      ).toBe(true);
+
+      expect(store.getState().activities.byTrip[1]).toEqual(
+        testActivities.slice(1),
+      );
+
+      expect(screen.getByText("Catamaran Adventure")).toBeInTheDocument();
+
+      expect(screen.getByText("Pirate Adventure")).toBeInTheDocument();
+
+      expect(
+        within(getActivityCard("Catamaran Adventure")).getByText("Registered:")
+          .parentElement,
+      ).toHaveTextContent("Registered: 3");
+
+      await user.click(
+        screen.getByRole("button", {
+          name: "Registrations",
+        }),
+      );
+
+      await user.click(
+        screen.getByRole("button", {
+          name: "Trip Selections",
+        }),
+      );
+
+      expect(
+        screen.queryByText("Island Sightseeing Tour"),
+      ).not.toBeInTheDocument();
+    } finally {
+      confirmSpy.mockRestore();
+    }
+  });
+
+  test.each([
+    [404, "This excursion could not be found."],
+    [
+      409,
+      "This excursion cannot be deleted because it still has sessions or traveler or guest reservations.",
+    ],
+    [500, "Failed to delete excursion (HTTP 500)."],
+  ])(
+    "preserves the excursion when deletion returns HTTP %i",
+    async (activityDeleteStatus, expectedMessage) => {
+      const user = userEvent.setup();
+
+      const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+      const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+
+      try {
+        const testActivities = createDeletionTestActivities();
+
+        const { store } = renderTripManagement({
+          testActivities,
+          activityDeleteStatus,
+          initialEntry: "/trips/1/manage?tab=selections",
+        });
+
+        const card = getActivityCard("Island Sightseeing Tour");
+
+        await user.click(
+          within(card).getByRole("button", {
+            name: "Delete Excursion",
+          }),
+        );
+
+        await waitFor(() => {
+          expect(alertSpy).toHaveBeenCalledWith(expectedMessage);
+
+          expect(
+            within(card).getByRole("button", {
+              name: "Delete Excursion",
+            }),
+          ).toBeEnabled();
+        });
+
+        expect(fetch).toHaveBeenCalledWith(activityDeleteUrl, {
+          method: "DELETE",
+        });
+
+        expect(card).toBeInTheDocument();
+
+        expect(
+          within(card).getByRole("button", {
+            name: "Add Session",
+          }),
+        ).toBeEnabled();
+
+        expect(store.getState().activities.byTrip[1]).toEqual(testActivities);
+      } finally {
+        confirmSpy.mockRestore();
+        alertSpy.mockRestore();
+      }
+    },
+  );
+
+  test("prevents duplicate excursion deletion requests while deleting", async () => {
+    const user = userEvent.setup();
+
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    let completeRequest;
+
+    const activityDeleteGate = new Promise((resolve) => {
+      completeRequest = resolve;
+    });
+
+    try {
+      renderTripManagement({
+        testActivities: createDeletionTestActivities(),
+        activityDeleteGate,
+        initialEntry: "/trips/1/manage?tab=selections",
+      });
+
+      const card = getActivityCard("Island Sightseeing Tour");
+
+      await user.click(
+        within(card).getByRole("button", {
+          name: "Delete Excursion",
+        }),
+      );
+
+      const deletingButton = within(card).getByRole("button", {
+        name: "Deleting...",
+      });
+
+      expect(deletingButton).toBeDisabled();
+
+      expect(
+        within(card).getByRole("button", {
+          name: "Add Session",
+        }),
+      ).toBeDisabled();
+
+      expect(card).toBeInTheDocument();
+
+      await user.click(deletingButton);
+
+      const deleteRequests = fetch.mock.calls.filter(
+        ([url, options]) =>
+          url === activityDeleteUrl && options?.method === "DELETE",
+      );
+
+      expect(deleteRequests).toHaveLength(1);
+      expect(confirmSpy).toHaveBeenCalledTimes(1);
+
+      completeRequest();
+
+      await waitFor(() => {
+        expect(
+          screen.queryByText("Island Sightseeing Tour"),
+        ).not.toBeInTheDocument();
+      });
+    } finally {
+      completeRequest();
+      confirmSpy.mockRestore();
+    }
+  });
+
+  test("disables excursion deletion while the Add Session form is open", async () => {
+    const user = userEvent.setup();
+
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    try {
+      renderTripManagement({
+        testActivities: createDeletionTestActivities(),
+        initialEntry: "/trips/1/manage?tab=selections",
+      });
+
+      const card = getActivityCard("Island Sightseeing Tour");
+
+      const deleteButton = within(card).getByRole("button", {
+        name: "Delete Excursion",
+      });
+
+      expect(deleteButton).toBeEnabled();
+
+      await user.click(
+        within(card).getByRole("button", {
+          name: "Add Session",
+        }),
+      );
+
+      expect(deleteButton).toBeDisabled();
+
+      await user.click(deleteButton);
+
+      expect(confirmSpy).not.toHaveBeenCalled();
+
+      expect(fetch).not.toHaveBeenCalledWith(activityDeleteUrl, {
+        method: "DELETE",
+      });
+
+      const form = card.querySelector(".add-session-form");
+
+      await user.click(
+        within(form).getByRole("button", {
+          name: "Cancel",
+        }),
+      );
+
+      expect(deleteButton).toBeEnabled();
+    } finally {
+      confirmSpy.mockRestore();
     }
   });
 });

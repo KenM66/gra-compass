@@ -862,4 +862,227 @@ class ActivityServiceTest {
                 verify(activityRepository, never()).save(any(Activity.class));
         }
 
+        private Activity createEmptyActivityForDeletion() {
+                Activity activity = new Activity();
+                activity.setId("activity456");
+                activity.setTripId("trip123");
+                return activity;
+        }
+
+        @Test
+        void deletesEmptyActivityWithoutReservations() {
+                Activity activity = createEmptyActivityForDeletion();
+
+                when(activityRepository.findById("activity456"))
+                                .thenReturn(Optional.of(activity));
+
+                when(registrationRepository.findByTripId("trip123"))
+                                .thenReturn(List.of());
+
+                when(sessionPersistenceService.deleteEmptyActivity(
+                                "trip123", "activity456"))
+                                .thenReturn(true);
+
+                assertDoesNotThrow(() -> activityService.deleteActivity("trip123", "activity456"));
+
+                verify(sessionPersistenceService).deleteEmptyActivity(
+                                "trip123", "activity456");
+        }
+
+        @Test
+        void rejectsDeletionOfMissingActivity() {
+                when(activityRepository.findById("activity456"))
+                                .thenReturn(Optional.empty());
+
+                assertThrows(NoSuchElementException.class,
+                                () -> activityService.deleteActivity("trip123", "activity456"));
+
+                verifyNoInteractions(sessionPersistenceService);
+                verifyNoInteractions(registrationRepository);
+        }
+
+        @Test
+        void rejectsActivityDeletionForIncorrectTrip() {
+                Activity activity = createEmptyActivityForDeletion();
+
+                when(activityRepository.findById("activity456"))
+                                .thenReturn(Optional.of(activity));
+
+                assertThrows(NoSuchElementException.class,
+                                () -> activityService.deleteActivity("incorrectTrip", "activity456"));
+
+                verifyNoInteractions(sessionPersistenceService);
+                verifyNoInteractions(registrationRepository);
+        }
+
+        @Test
+        void rejectsActivityDeletionWithActiveSession() {
+                Activity activity = createEmptyActivityForDeletion();
+
+                ActivitySession session = new ActivitySession();
+                session.setId(101);
+                session.setActive(true);
+
+                activity.setSessions(List.of(session));
+
+                when(activityRepository.findById("activity456"))
+                                .thenReturn(Optional.of(activity));
+
+                assertThrows(IllegalStateException.class,
+                                () -> activityService.deleteActivity("trip123", "activity456"));
+
+                verifyNoInteractions(sessionPersistenceService);
+        }
+
+        @Test
+        void rejectsActivityDeletionWithInactiveSession() {
+                Activity activity = createEmptyActivityForDeletion();
+
+                ActivitySession session = new ActivitySession();
+                session.setId(101);
+                session.setActive(false);
+
+                activity.setSessions(List.of(session));
+
+                when(activityRepository.findById("activity456"))
+                                .thenReturn(Optional.of(activity));
+
+                assertThrows(IllegalStateException.class,
+                                () -> activityService.deleteActivity("trip123", "activity456"));
+
+                verifyNoInteractions(sessionPersistenceService);
+        }
+
+        @Test
+        void rejectsActivityDeletionWithOrphanedTravelerReservation() {
+                Activity activity = createEmptyActivityForDeletion();
+
+                ActivitySelection selection = new ActivitySelection();
+                selection.setActivityId("activity456");
+                selection.setSessionId(999);
+
+                Registration registration = new Registration();
+                registration.setActivities(List.of(selection));
+
+                when(activityRepository.findById("activity456"))
+                                .thenReturn(Optional.of(activity));
+
+                when(registrationRepository.findByTripId("trip123"))
+                                .thenReturn(List.of(registration));
+
+                assertThrows(IllegalStateException.class,
+                                () -> activityService.deleteActivity("trip123", "activity456"));
+
+                verifyNoInteractions(sessionPersistenceService);
+        }
+
+        @Test
+        void rejectsActivityDeletionWithOrphanedGuestReservation() {
+                Activity activity = createEmptyActivityForDeletion();
+
+                ActivitySelection selection = new ActivitySelection();
+                selection.setActivityId("activity456");
+                selection.setSessionId(999);
+
+                Guest guest = new Guest();
+                guest.setActivities(List.of(selection));
+
+                Registration registration = new Registration();
+                registration.setGuest(guest);
+
+                when(activityRepository.findById("activity456"))
+                                .thenReturn(Optional.of(activity));
+
+                when(registrationRepository.findByTripId("trip123"))
+                                .thenReturn(List.of(registration));
+
+                assertThrows(IllegalStateException.class,
+                                () -> activityService.deleteActivity("trip123", "activity456"));
+
+                verifyNoInteractions(sessionPersistenceService);
+        }
+
+        @Test
+        void allowsActivityDeletionWithUnrelatedReservations() {
+                Activity activity = createEmptyActivityForDeletion();
+
+                ActivitySelection selection = new ActivitySelection();
+                selection.setActivityId("unrelatedActivity");
+                selection.setSessionId(101);
+
+                Guest guest = new Guest();
+                guest.setActivities(List.of(selection));
+
+                Registration registration = new Registration();
+                registration.setActivities(List.of(selection));
+                registration.setGuest(guest);
+
+                when(activityRepository.findById("activity456"))
+                                .thenReturn(Optional.of(activity));
+
+                when(registrationRepository.findByTripId("trip123"))
+                                .thenReturn(List.of(registration));
+
+                when(sessionPersistenceService.deleteEmptyActivity(
+                                "trip123", "activity456"))
+                                .thenReturn(true);
+
+                assertDoesNotThrow(() -> activityService.deleteActivity("trip123", "activity456"));
+
+                verify(sessionPersistenceService).deleteEmptyActivity(
+                                "trip123", "activity456");
+        }
+
+        @Test
+        void rejectsActivityDeletionWhenSessionWasConcurrentlyAdded() {
+                Activity activity = createEmptyActivityForDeletion();
+                Activity currentActivity = createEmptyActivityForDeletion();
+
+                ActivitySession session = new ActivitySession();
+                session.setId(101);
+
+                currentActivity.setSessions(List.of(session));
+
+                when(activityRepository.findById("activity456"))
+                                .thenReturn(
+                                                Optional.of(activity),
+                                                Optional.of(currentActivity));
+
+                when(registrationRepository.findByTripId("trip123"))
+                                .thenReturn(List.of());
+
+                when(sessionPersistenceService.deleteEmptyActivity(
+                                "trip123", "activity456"))
+                                .thenReturn(false);
+
+                assertThrows(IllegalStateException.class,
+                                () -> activityService.deleteActivity("trip123", "activity456"));
+
+                verify(activityRepository, times(2))
+                                .findById("activity456");
+        }
+
+        @Test
+        void rejectsActivityDeletionWhenActivityWasConcurrentlyRemoved() {
+                Activity activity = createEmptyActivityForDeletion();
+
+                when(activityRepository.findById("activity456"))
+                                .thenReturn(
+                                                Optional.of(activity),
+                                                Optional.empty());
+
+                when(registrationRepository.findByTripId("trip123"))
+                                .thenReturn(List.of());
+
+                when(sessionPersistenceService.deleteEmptyActivity(
+                                "trip123", "activity456"))
+                                .thenReturn(false);
+
+                assertThrows(NoSuchElementException.class,
+                                () -> activityService.deleteActivity("trip123", "activity456"));
+
+                verify(activityRepository, times(2))
+                                .findById("activity456");
+        }
+
 }
