@@ -14,102 +14,115 @@ import java.util.Optional;
 @Service
 public class ActivitySessionPersistenceService {
 
-    private final MongoTemplate mongoTemplate;
+        private final MongoTemplate mongoTemplate;
 
-    public ActivitySessionPersistenceService(
-            MongoTemplate mongoTemplate) {
-        this.mongoTemplate = mongoTemplate;
-    }
+        public ActivitySessionPersistenceService(
+                        MongoTemplate mongoTemplate) {
+                this.mongoTemplate = mongoTemplate;
+        }
 
-    private Criteria activityCriteria(
-            String tripId,
-            String activityId) {
+        private Criteria activityCriteria(
+                        String tripId,
+                        String activityId) {
 
-        return Criteria.where("id").is(activityId)
-                .and("tripId").is(tripId);
-    }
+                return Criteria.where("id").is(activityId)
+                                .and("tripId").is(tripId);
+        }
 
-    private Criteria sessionCapacityCriteria(
-            int sessionId,
-            int maximumReservedCount) {
+        private Criteria sessionCapacityCriteria(
+                        int sessionId,
+                        int maximumReservedCount) {
 
-        return new Criteria().andOperator(
-                Criteria.where("_id").is(sessionId),
-                new Criteria().orOperator(
-                        Criteria.where("reservedCount")
-                                .lte(maximumReservedCount),
-                        Criteria.where("reservedCount")
-                                .exists(false)));
-    }
+                return new Criteria().andOperator(
+                                Criteria.where("_id").is(sessionId),
+                                new Criteria().orOperator(
+                                                Criteria.where("reservedCount")
+                                                                .lte(maximumReservedCount),
+                                                Criteria.where("reservedCount")
+                                                                .exists(false)));
+        }
 
-    public Optional<Activity> updateSession(
-            String tripId,
-            String activityId,
-            int sessionId,
-            ActivitySession updatedSession) {
+        public Optional<Activity> updateSession(
+                        String tripId,
+                        String activityId,
+                        int sessionId,
+                        ActivitySession updatedSession) {
 
-        Query query = new Query(
-                activityCriteria(tripId, activityId)
-                        .and("sessions")
-                        .elemMatch(sessionCapacityCriteria(
-                                sessionId,
-                                updatedSession.getMaxCapacity())));
+                Query query = new Query(
+                                activityCriteria(tripId, activityId)
+                                                .and("sessions")
+                                                .elemMatch(sessionCapacityCriteria(
+                                                                sessionId,
+                                                                updatedSession.getMaxCapacity())));
 
-        Update update = new Update()
-                .set("sessions.$.maxCapacity",
-                        updatedSession.getMaxCapacity())
-                .set("sessions.$.date",
-                        updatedSession.getDate())
-                .set("sessions.$.time",
-                        updatedSession.getTime())
-                .set("sessions.$.active",
-                        updatedSession.isActive());
+                Update update = new Update()
+                                .set("sessions.$.maxCapacity",
+                                                updatedSession.getMaxCapacity())
+                                .set("sessions.$.date",
+                                                updatedSession.getDate())
+                                .set("sessions.$.time",
+                                                updatedSession.getTime())
+                                .set("sessions.$.active",
+                                                updatedSession.isActive());
 
-        Activity result = mongoTemplate.findAndModify(
-                query,
-                update,
-                FindAndModifyOptions.options().returnNew(true),
-                Activity.class);
+                Activity result = mongoTemplate.findAndModify(
+                                query,
+                                update,
+                                FindAndModifyOptions.options().returnNew(true),
+                                Activity.class);
 
-        return Optional.ofNullable(result);
-    }
+                return Optional.ofNullable(result);
+        }
 
-    public boolean deleteSession(
-            String tripId,
-            String activityId,
-            int sessionId) {
+        public boolean deleteSession(
+                        String tripId,
+                        String activityId,
+                        int sessionId) {
 
-        Query query = new Query(
-                activityCriteria(tripId, activityId)
-                        .and("sessions")
-                        .elemMatch(sessionCapacityCriteria(
-                                sessionId, 0)));
+                Query query = new Query(
+                                activityCriteria(tripId, activityId)
+                                                .and("sessions")
+                                                .elemMatch(sessionCapacityCriteria(
+                                                                sessionId, 0)));
 
-        Update update = new Update()
-                .pull("sessions",
-                        Query.query(
-                                Criteria.where("_id").is(sessionId)));
+                Update update = new Update()
+                                .pull("sessions",
+                                                Query.query(
+                                                                Criteria.where("_id").is(sessionId)));
 
-        return mongoTemplate.updateFirst(
-                query,
-                update,
-                Activity.class).getModifiedCount() == 1;
-    }
+                return mongoTemplate.updateFirst(
+                                query,
+                                update,
+                                Activity.class).getModifiedCount() == 1;
+        }
 
-    public boolean addSession(
-            String tripId,
-            String activityId,
-            ActivitySession session) {
+        public boolean addSession(
+                        String tripId,
+                        String activityId,
+                        ActivitySession session) {
 
-        Query query = new Query(
-                activityCriteria(tripId, activityId));
+                Query query = new Query(
+                                activityCriteria(tripId, activityId));
 
-        Update update = new Update()
-                .push("sessions", session);
+                Update update = new Update()
+                                .push("sessions", session);
 
-        return mongoTemplate.updateFirst(
-                query,
-                update,
-                Activity.class).getModifiedCount() == 1;
-    }
+                return mongoTemplate.updateFirst(
+                                query,
+                                update,
+                                Activity.class).getModifiedCount() == 1;
+        }
+
+        public boolean deleteEmptyActivity(
+                        String tripId,
+                        String activityId) {
+
+                Query query = new Query(
+                                activityCriteria(tripId, activityId)
+                                                .and("sessions").size(0));
+
+                return mongoTemplate.remove(
+                                query,
+                                Activity.class).getDeletedCount() == 1;
+        }
 }

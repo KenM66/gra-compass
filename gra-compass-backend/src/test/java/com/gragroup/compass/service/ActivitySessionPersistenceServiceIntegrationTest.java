@@ -21,293 +21,412 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest
 class ActivitySessionPersistenceServiceIntegrationTest {
 
-    @Autowired
-    private ActivitySessionPersistenceService persistenceService;
+        @Autowired
+        private ActivitySessionPersistenceService persistenceService;
 
-    @Autowired
-    private ActivityReservationService reservationService;
+        @Autowired
+        private ActivityReservationService reservationService;
 
-    @Autowired
-    private ActivityRepository activityRepository;
+        @Autowired
+        private ActivityRepository activityRepository;
 
-    private String tripId;
-    private String activityId;
+        private String tripId;
+        private String activityId;
 
-    @BeforeEach
-    void setUp() {
-        tripId = "session-persistence-test-" + UUID.randomUUID();
+        @BeforeEach
+        void setUp() {
+                tripId = "session-persistence-test-" + UUID.randomUUID();
 
-        Activity activity = new Activity();
-        activity.setTripId(tripId);
-        activity.setType("Excursion");
-        activity.setName("Session Persistence Test");
+                Activity activity = new Activity();
+                activity.setTripId(tripId);
+                activity.setType("Excursion");
+                activity.setName("Session Persistence Test");
 
-        activity.setSessions(new ArrayList<>(List.of(
-                createSession(101, 10, 3),
-                createSession(102, 20, 7),
-                createSession(103, 15, 0))));
+                activity.setSessions(new ArrayList<>(List.of(
+                                createSession(101, 10, 3),
+                                createSession(102, 20, 7),
+                                createSession(103, 15, 0))));
 
-        activityId = activityRepository.save(activity).getId();
-    }
-
-    @AfterEach
-    void tearDown() {
-        if (activityId != null) {
-            activityRepository.deleteById(activityId);
+                activityId = activityRepository.save(activity).getId();
         }
-    }
 
-    private ActivitySession createSession(
-            int sessionId,
-            int maxCapacity,
-            int reservedCount) {
+        @AfterEach
+        void tearDown() {
+                if (activityId != null) {
+                        activityRepository.deleteById(activityId);
+                }
+        }
 
-        ActivitySession session = new ActivitySession();
-        session.setId(sessionId);
-        session.setDate(LocalDate.of(2027, 3, 9));
-        session.setTime(LocalTime.of(10, 0));
-        session.setMaxCapacity(maxCapacity);
-        session.setReservedCount(reservedCount);
-        session.setActive(true);
+        private ActivitySession createSession(
+                        int sessionId,
+                        int maxCapacity,
+                        int reservedCount) {
 
-        return session;
-    }
+                ActivitySession session = new ActivitySession();
+                session.setId(sessionId);
+                session.setDate(LocalDate.of(2027, 3, 9));
+                session.setTime(LocalTime.of(10, 0));
+                session.setMaxCapacity(maxCapacity);
+                session.setReservedCount(reservedCount);
+                session.setActive(true);
 
-    private Activity reloadActivity() {
-        return activityRepository.findById(activityId)
-                .orElseThrow();
-    }
+                return session;
+        }
 
-    private ActivitySession findSession(
-            Activity activity,
-            int sessionId) {
+        private Activity reloadActivity() {
+                return activityRepository.findById(activityId)
+                                .orElseThrow();
+        }
 
-        return activity.getSessions().stream()
-                .filter(session -> session.getId() == sessionId)
-                .findFirst()
-                .orElseThrow();
-    }
+        private ActivitySession findSession(
+                        Activity activity,
+                        int sessionId) {
 
-    @Test
-    void updatesSessionWithoutOverwritingReservationCounts() {
-        ActivitySession updatedSession = createSession(101, 25, 0);
+                return activity.getSessions().stream()
+                                .filter(session -> session.getId() == sessionId)
+                                .findFirst()
+                                .orElseThrow();
+        }
 
-        updatedSession.setDate(LocalDate.of(2027, 3, 10));
-        updatedSession.setTime(LocalTime.of(14, 30));
-        updatedSession.setActive(false);
+        @Test
+        void updatesSessionWithoutOverwritingReservationCounts() {
+                ActivitySession updatedSession = createSession(101, 25, 0);
 
-        Optional<Activity> result = persistenceService.updateSession(
-                tripId, activityId, 101, updatedSession);
+                updatedSession.setDate(LocalDate.of(2027, 3, 10));
+                updatedSession.setTime(LocalTime.of(14, 30));
+                updatedSession.setActive(false);
 
-        assertTrue(result.isPresent());
+                Optional<Activity> result = persistenceService.updateSession(
+                                tripId, activityId, 101, updatedSession);
 
-        Activity persistedActivity = reloadActivity();
+                assertTrue(result.isPresent());
 
-        ActivitySession firstSession = findSession(persistedActivity, 101);
+                Activity persistedActivity = reloadActivity();
 
-        assertEquals(25, firstSession.getMaxCapacity());
-        assertEquals(3, firstSession.getReservedCount());
-        assertEquals(
-                LocalDate.of(2027, 3, 10),
-                firstSession.getDate());
-        assertEquals(
-                LocalTime.of(14, 30),
-                firstSession.getTime());
-        assertFalse(firstSession.isActive());
+                ActivitySession firstSession = findSession(persistedActivity, 101);
 
-        ActivitySession secondSession = findSession(persistedActivity, 102);
+                assertEquals(25, firstSession.getMaxCapacity());
+                assertEquals(3, firstSession.getReservedCount());
+                assertEquals(
+                                LocalDate.of(2027, 3, 10),
+                                firstSession.getDate());
+                assertEquals(
+                                LocalTime.of(14, 30),
+                                firstSession.getTime());
+                assertFalse(firstSession.isActive());
 
-        assertEquals(20, secondSession.getMaxCapacity());
-        assertEquals(7, secondSession.getReservedCount());
-        assertTrue(secondSession.isActive());
+                ActivitySession secondSession = findSession(persistedActivity, 102);
 
-        assertEquals(3, persistedActivity.getSessions().size());
-    }
+                assertEquals(20, secondSession.getMaxCapacity());
+                assertEquals(7, secondSession.getReservedCount());
+                assertTrue(secondSession.isActive());
 
-    @Test
-    void rejectsCapacityBelowCurrentReservedCount() {
-        ActivitySession updatedSession = createSession(101, 2, 0);
+                assertEquals(3, persistedActivity.getSessions().size());
+        }
 
-        Optional<Activity> result = persistenceService.updateSession(
-                tripId, activityId, 101, updatedSession);
+        @Test
+        void rejectsCapacityBelowCurrentReservedCount() {
+                ActivitySession updatedSession = createSession(101, 2, 0);
 
-        assertTrue(result.isEmpty());
+                Optional<Activity> result = persistenceService.updateSession(
+                                tripId, activityId, 101, updatedSession);
 
-        ActivitySession persistedSession = findSession(reloadActivity(), 101);
+                assertTrue(result.isEmpty());
 
-        assertEquals(10, persistedSession.getMaxCapacity());
-        assertEquals(3, persistedSession.getReservedCount());
-    }
+                ActivitySession persistedSession = findSession(reloadActivity(), 101);
 
-    @Test
-    void allowsCapacityEqualToCurrentReservedCount() {
-        ActivitySession updatedSession = createSession(101, 3, 0);
+                assertEquals(10, persistedSession.getMaxCapacity());
+                assertEquals(3, persistedSession.getReservedCount());
+        }
 
-        Optional<Activity> result = persistenceService.updateSession(
-                tripId, activityId, 101, updatedSession);
+        @Test
+        void allowsCapacityEqualToCurrentReservedCount() {
+                ActivitySession updatedSession = createSession(101, 3, 0);
 
-        assertTrue(result.isPresent());
+                Optional<Activity> result = persistenceService.updateSession(
+                                tripId, activityId, 101, updatedSession);
 
-        ActivitySession persistedSession = findSession(reloadActivity(), 101);
+                assertTrue(result.isPresent());
 
-        assertEquals(3, persistedSession.getMaxCapacity());
-        assertEquals(3, persistedSession.getReservedCount());
+                ActivitySession persistedSession = findSession(reloadActivity(), 101);
 
-        assertFalse(reservationService.reserveSeat(
-                tripId, activityId, 101));
-    }
+                assertEquals(3, persistedSession.getMaxCapacity());
+                assertEquals(3, persistedSession.getReservedCount());
 
-    @Test
-    void rejectsCapacityReductionAfterAdditionalReservation() {
-        ActivitySession updatedSession = createSession(101, 3, 0);
+                assertFalse(reservationService.reserveSeat(
+                                tripId, activityId, 101));
+        }
 
-        assertTrue(reservationService.reserveSeat(
-                tripId, activityId, 101));
+        @Test
+        void rejectsCapacityReductionAfterAdditionalReservation() {
+                ActivitySession updatedSession = createSession(101, 3, 0);
 
-        Optional<Activity> result = persistenceService.updateSession(
-                tripId, activityId, 101, updatedSession);
+                assertTrue(reservationService.reserveSeat(
+                                tripId, activityId, 101));
 
-        assertTrue(result.isEmpty());
+                Optional<Activity> result = persistenceService.updateSession(
+                                tripId, activityId, 101, updatedSession);
 
-        ActivitySession persistedSession = findSession(reloadActivity(), 101);
+                assertTrue(result.isEmpty());
 
-        assertEquals(10, persistedSession.getMaxCapacity());
-        assertEquals(4, persistedSession.getReservedCount());
-    }
+                ActivitySession persistedSession = findSession(reloadActivity(), 101);
 
-    @Test
-    void rejectsDeletionOfOccupiedSession() {
-        assertFalse(persistenceService.deleteSession(
-                tripId, activityId, 101));
+                assertEquals(10, persistedSession.getMaxCapacity());
+                assertEquals(4, persistedSession.getReservedCount());
+        }
 
-        Activity activity = reloadActivity();
+        @Test
+        void rejectsDeletionOfOccupiedSession() {
+                assertFalse(persistenceService.deleteSession(
+                                tripId, activityId, 101));
 
-        assertEquals(3, activity.getSessions().size());
-        assertEquals(
-                3,
-                findSession(activity, 101).getReservedCount());
-    }
+                Activity activity = reloadActivity();
 
-    @Test
-    void deletesEmptySessionWithoutChangingOtherSessions() {
-        assertTrue(persistenceService.deleteSession(
-                tripId, activityId, 103));
+                assertEquals(3, activity.getSessions().size());
+                assertEquals(
+                                3,
+                                findSession(activity, 101).getReservedCount());
+        }
 
-        Activity activity = reloadActivity();
+        @Test
+        void deletesEmptySessionWithoutChangingOtherSessions() {
+                assertTrue(persistenceService.deleteSession(
+                                tripId, activityId, 103));
 
-        assertEquals(2, activity.getSessions().size());
+                Activity activity = reloadActivity();
 
-        assertFalse(activity.getSessions().stream()
-                .anyMatch(session -> session.getId() == 103));
+                assertEquals(2, activity.getSessions().size());
 
-        assertEquals(
-                3,
-                findSession(activity, 101).getReservedCount());
+                assertFalse(activity.getSessions().stream()
+                                .anyMatch(session -> session.getId() == 103));
 
-        assertEquals(
-                7,
-                findSession(activity, 102).getReservedCount());
-    }
+                assertEquals(
+                                3,
+                                findSession(activity, 101).getReservedCount());
 
-    @Test
-    void rejectsDeletionAfterNewReservation() {
-        assertEquals(
-                0,
-                findSession(reloadActivity(), 103)
-                        .getReservedCount());
+                assertEquals(
+                                7,
+                                findSession(activity, 102).getReservedCount());
+        }
 
-        assertTrue(reservationService.reserveSeat(
-                tripId, activityId, 103));
+        @Test
+        void rejectsDeletionAfterNewReservation() {
+                assertEquals(
+                                0,
+                                findSession(reloadActivity(), 103)
+                                                .getReservedCount());
 
-        assertFalse(persistenceService.deleteSession(
-                tripId, activityId, 103));
+                assertTrue(reservationService.reserveSeat(
+                                tripId, activityId, 103));
 
-        Activity activity = reloadActivity();
+                assertFalse(persistenceService.deleteSession(
+                                tripId, activityId, 103));
 
-        assertEquals(3, activity.getSessions().size());
+                Activity activity = reloadActivity();
 
-        assertEquals(
-                1,
-                findSession(activity, 103).getReservedCount());
-    }
+                assertEquals(3, activity.getSessions().size());
 
-    @Test
-    void addsSessionWithoutOverwritingExistingReservations() {
-        ActivitySession newSession = createSession(104, 30, 0);
+                assertEquals(
+                                1,
+                                findSession(activity, 103).getReservedCount());
+        }
 
-        assertTrue(reservationService.reserveSeat(
-                tripId, activityId, 101));
+        @Test
+        void addsSessionWithoutOverwritingExistingReservations() {
+                ActivitySession newSession = createSession(104, 30, 0);
 
-        assertTrue(persistenceService.addSession(
-                tripId, activityId, newSession));
+                assertTrue(reservationService.reserveSeat(
+                                tripId, activityId, 101));
 
-        Activity activity = reloadActivity();
+                assertTrue(persistenceService.addSession(
+                                tripId, activityId, newSession));
 
-        assertEquals(4, activity.getSessions().size());
+                Activity activity = reloadActivity();
 
-        assertEquals(
-                4,
-                findSession(activity, 101).getReservedCount());
+                assertEquals(4, activity.getSessions().size());
 
-        assertEquals(
-                7,
-                findSession(activity, 102).getReservedCount());
+                assertEquals(
+                                4,
+                                findSession(activity, 101).getReservedCount());
 
-        ActivitySession persistedSession = findSession(activity, 104);
+                assertEquals(
+                                7,
+                                findSession(activity, 102).getReservedCount());
 
-        assertEquals(30, persistedSession.getMaxCapacity());
-        assertEquals(0, persistedSession.getReservedCount());
-        assertEquals(newSession.getDate(), persistedSession.getDate());
-        assertEquals(newSession.getTime(), persistedSession.getTime());
-        assertTrue(persistedSession.isActive());
-    }
+                ActivitySession persistedSession = findSession(activity, 104);
 
-    @Test
-    void rejectsOperationsForIncorrectTrip() {
-        String incorrectTripId = "incorrect-trip";
+                assertEquals(30, persistedSession.getMaxCapacity());
+                assertEquals(0, persistedSession.getReservedCount());
+                assertEquals(newSession.getDate(), persistedSession.getDate());
+                assertEquals(newSession.getTime(), persistedSession.getTime());
+                assertTrue(persistedSession.isActive());
+        }
 
-        ActivitySession updatedSession = createSession(101, 30, 0);
+        @Test
+        void rejectsOperationsForIncorrectTrip() {
+                String incorrectTripId = "incorrect-trip";
 
-        ActivitySession newSession = createSession(104, 30, 0);
+                ActivitySession updatedSession = createSession(101, 30, 0);
 
-        assertTrue(persistenceService.updateSession(
-                incorrectTripId,
-                activityId,
-                101,
-                updatedSession).isEmpty());
+                ActivitySession newSession = createSession(104, 30, 0);
 
-        assertFalse(persistenceService.deleteSession(
-                incorrectTripId, activityId, 103));
+                assertTrue(persistenceService.updateSession(
+                                incorrectTripId,
+                                activityId,
+                                101,
+                                updatedSession).isEmpty());
 
-        assertFalse(persistenceService.addSession(
-                incorrectTripId, activityId, newSession));
+                assertFalse(persistenceService.deleteSession(
+                                incorrectTripId, activityId, 103));
 
-        Activity activity = reloadActivity();
+                assertFalse(persistenceService.addSession(
+                                incorrectTripId, activityId, newSession));
 
-        assertEquals(3, activity.getSessions().size());
+                Activity activity = reloadActivity();
 
-        assertEquals(
-                10,
-                findSession(activity, 101).getMaxCapacity());
+                assertEquals(3, activity.getSessions().size());
 
-        assertEquals(
-                3,
-                findSession(activity, 101).getReservedCount());
-    }
+                assertEquals(
+                                10,
+                                findSession(activity, 101).getMaxCapacity());
 
-    @Test
-    void rejectsOperationsForMissingSession() {
-        ActivitySession updatedSession = createSession(999, 30, 0);
+                assertEquals(
+                                3,
+                                findSession(activity, 101).getReservedCount());
+        }
 
-        assertTrue(persistenceService.updateSession(
-                tripId,
-                activityId,
-                999,
-                updatedSession).isEmpty());
+        @Test
+        void rejectsOperationsForMissingSession() {
+                ActivitySession updatedSession = createSession(999, 30, 0);
 
-        assertFalse(persistenceService.deleteSession(
-                tripId, activityId, 999));
+                assertTrue(persistenceService.updateSession(
+                                tripId,
+                                activityId,
+                                999,
+                                updatedSession).isEmpty());
 
-        assertEquals(3, reloadActivity().getSessions().size());
-    }
+                assertFalse(persistenceService.deleteSession(
+                                tripId, activityId, 999));
+
+                assertEquals(3, reloadActivity().getSessions().size());
+        }
+
+        private String createEmptyActivityForDeletion() {
+                Activity activity = new Activity();
+                activity.setTripId(tripId);
+                activity.setType("Excursion");
+                activity.setName("Empty Activity Deletion Test");
+
+                return activityRepository.save(activity).getId();
+        }
+
+        @Test
+        void deletesEmptyActivityWithoutChangingOtherActivities() {
+                String emptyActivityId = createEmptyActivityForDeletion();
+
+                try {
+                        assertTrue(persistenceService.deleteEmptyActivity(
+                                        tripId, emptyActivityId));
+
+                        assertFalse(activityRepository.existsById(emptyActivityId));
+
+                        Activity existingActivity = reloadActivity();
+
+                        assertEquals(3, existingActivity.getSessions().size());
+                        assertEquals(3,
+                                        findSession(existingActivity, 101).getReservedCount());
+                        assertEquals(7,
+                                        findSession(existingActivity, 102).getReservedCount());
+
+                } finally {
+                        activityRepository.deleteById(emptyActivityId);
+                }
+        }
+
+        @Test
+        void rejectsActivityDeletionWhenSessionsExist() {
+                assertFalse(persistenceService.deleteEmptyActivity(
+                                tripId, activityId));
+
+                Activity activity = reloadActivity();
+
+                assertEquals(3, activity.getSessions().size());
+                assertEquals(3,
+                                findSession(activity, 101).getReservedCount());
+                assertEquals(7,
+                                findSession(activity, 102).getReservedCount());
+        }
+
+        @Test
+        void rejectsEmptyActivityDeletionForIncorrectTrip() {
+                String emptyActivityId = createEmptyActivityForDeletion();
+
+                try {
+                        assertFalse(persistenceService.deleteEmptyActivity(
+                                        "incorrect-trip", emptyActivityId));
+
+                        assertTrue(activityRepository.existsById(emptyActivityId));
+
+                } finally {
+                        activityRepository.deleteById(emptyActivityId);
+                }
+        }
+
+        @Test
+        void rejectsActivityDeletionAfterSessionWasAdded() {
+                String emptyActivityId = createEmptyActivityForDeletion();
+
+                try {
+                        ActivitySession newSession = createSession(104, 25, 0);
+
+                        assertTrue(persistenceService.addSession(
+                                        tripId, emptyActivityId, newSession));
+
+                        assertFalse(persistenceService.deleteEmptyActivity(
+                                        tripId, emptyActivityId));
+
+                        Activity persistedActivity = activityRepository
+                                        .findById(emptyActivityId)
+                                        .orElseThrow();
+
+                        assertEquals(1, persistedActivity.getSessions().size());
+                        assertEquals(104,
+                                        persistedActivity.getSessions().getFirst().getId());
+                        assertEquals(25,
+                                        persistedActivity.getSessions().getFirst().getMaxCapacity());
+
+                } finally {
+                        activityRepository.deleteById(emptyActivityId);
+                }
+        }
+
+        @Test
+        void allowsActivityDeletionAfterLastSessionIsRemoved() {
+                String emptyActivityId = createEmptyActivityForDeletion();
+
+                try {
+                        ActivitySession session = createSession(104, 25, 0);
+
+                        assertTrue(persistenceService.addSession(
+                                        tripId, emptyActivityId, session));
+
+                        assertTrue(persistenceService.deleteSession(
+                                        tripId, emptyActivityId, 104));
+
+                        Activity activity = activityRepository
+                                        .findById(emptyActivityId)
+                                        .orElseThrow();
+
+                        assertTrue(activity.getSessions().isEmpty());
+
+                        assertTrue(persistenceService.deleteEmptyActivity(
+                                        tripId, emptyActivityId));
+
+                        assertFalse(activityRepository.existsById(emptyActivityId));
+
+                } finally {
+                        activityRepository.deleteById(emptyActivityId);
+                }
+        }
+
 }

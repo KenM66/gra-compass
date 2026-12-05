@@ -104,6 +104,26 @@ public class ActivityController {
         }
     }
 
+    @DeleteMapping("/{activityId}")
+    public ResponseEntity<Void> deleteActivity(
+            @PathVariable String tripId,
+            @PathVariable String activityId) {
+
+        try {
+            activityService.deleteActivity(
+                    tripId,
+                    activityId);
+
+            return ResponseEntity.noContent().build();
+
+        } catch (NoSuchElementException exception) {
+            return ResponseEntity.notFound().build();
+
+        } catch (IllegalStateException exception) {
+            return ResponseEntity.status(409).build();
+        }
+    }
+
     @DeleteMapping("/{activityId}/sessions/{sessionId}")
     public ResponseEntity<Void> deleteActivitySession(
             @PathVariable String tripId,
