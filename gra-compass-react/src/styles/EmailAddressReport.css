@@ -3,6 +3,7 @@
   margin: 60px auto 0;
   padding: 24px;
 }
+
 .email-address-card {
   border: 1px solid #ccc;
   border-radius: 8px;
@@ -29,4 +30,46 @@
   margin: 0;
   line-height: 1.6;
   overflow-wrap: anywhere;
+}
+
+.email-address-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.email-address-card-header button {
+  background-color: #2f7d32;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 16px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.email-address-card-header button:hover:not(:disabled) {
+  background-color: #256628;
+}
+
+.email-address-card-header button:focus-visible {
+  outline: 2px solid #2f7d32;
+  outline-offset: 3px;
+}
+
+.email-address-card-header button:disabled {
+  background-color: #ccc;
+  color: #666;
+  cursor: not-allowed;
+}
+
+.email-address-copy-message {
+  margin: 0;
+  padding: 12px 20px;
+  background-color: #f5f5f5;
+  border-bottom: 1px solid #ddd;
+  font-size: 0.9rem;
 }
