@@ -99,10 +99,18 @@ class TripControllerTest {
                 createdTrip.setId("trip456");
                 createdTrip.setName("Cancun Incentive Trip");
                 createdTrip.setDestination("Cancun, Mexico");
+                createdTrip.setRegistrationCapacity(250);
+                createdTrip.setTravelerCapacity(300);
 
                 when(tripService.createTrip(
                                 org.mockito.ArgumentMatchers.any(CreateTripRequest.class)))
                                 .thenReturn(createdTrip);
+
+                when(registrationService.countRegistrationsByTripId("trip456"))
+                                .thenReturn(0L);
+
+                when(registrationService.countTravelersByTripId("trip456"))
+                                .thenReturn(0L);
 
                 mockMvc.perform(post("/api/trips")
                                 .contentType("application/json")
@@ -111,7 +119,9 @@ class TripControllerTest {
                                                   "name": "Cancun Incentive Trip",
                                                   "destination": "Cancun, Mexico",
                                                   "startDate": "2027-03-08",
-                                                  "endDate": "2027-03-14"
+                                                  "endDate": "2027-03-14",
+                                                  "registrationCapacity": 250,
+                                                  "travelerCapacity": 300
                                                 }
                                                 """))
                                 .andExpect(status().isCreated())
@@ -120,7 +130,17 @@ class TripControllerTest {
                                                 "/api/trips/trip456"))
                                 .andExpect(jsonPath("$.id").value("trip456"))
                                 .andExpect(jsonPath("$.name").value("Cancun Incentive Trip"))
-                                .andExpect(jsonPath("$.destination").value("Cancun, Mexico"));
+                                .andExpect(jsonPath("$.destination").value("Cancun, Mexico"))
+                                .andExpect(jsonPath("$.registrationCount").value(0))
+                                .andExpect(jsonPath("$.travelerCount").value(0))
+                                .andExpect(jsonPath("$.registrationCapacity").value(250))
+                                .andExpect(jsonPath("$.travelerCapacity").value(300));
+
+                org.mockito.Mockito.verify(registrationService)
+                                .countRegistrationsByTripId("trip456");
+
+                org.mockito.Mockito.verify(registrationService)
+                                .countTravelersByTripId("trip456");
         }
 
         @Test
@@ -153,6 +173,8 @@ class TripControllerTest {
                 updatedTrip.setId("trip123");
                 updatedTrip.setName("Updated Trip Name");
                 updatedTrip.setDestination("Orlando, Florida");
+                updatedTrip.setRegistrationCapacity(250);
+                updatedTrip.setTravelerCapacity(300);
 
                 when(tripService.getTripById("trip123"))
                                 .thenReturn(Optional.of(existingTrip));
@@ -162,6 +184,12 @@ class TripControllerTest {
                                 org.mockito.ArgumentMatchers.any(UpdateTripRequest.class)))
                                 .thenReturn(updatedTrip);
 
+                when(registrationService.countRegistrationsByTripId("trip123"))
+                                .thenReturn(22L);
+
+                when(registrationService.countTravelersByTripId("trip123"))
+                                .thenReturn(35L);
+
                 mockMvc.perform(put("/api/trips/trip123")
                                 .contentType("application/json")
                                 .content("""
@@ -169,13 +197,19 @@ class TripControllerTest {
                                                   "name": "Updated Trip Name",
                                                   "destination": "Orlando, Florida",
                                                   "startDate": "2027-05-10",
-                                                  "endDate": "2027-05-15"
+                                                  "endDate": "2027-05-15",
+                                                  "registrationCapacity": 250,
+                                                  "travelerCapacity": 300
                                                 }
                                                 """))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.id").value("trip123"))
                                 .andExpect(jsonPath("$.name").value("Updated Trip Name"))
-                                .andExpect(jsonPath("$.destination").value("Orlando, Florida"));
+                                .andExpect(jsonPath("$.destination").value("Orlando, Florida"))
+                                .andExpect(jsonPath("$.registrationCount").value(22))
+                                .andExpect(jsonPath("$.travelerCount").value(35))
+                                .andExpect(jsonPath("$.registrationCapacity").value(250))
+                                .andExpect(jsonPath("$.travelerCapacity").value(300));
         }
 
         @Test
@@ -233,6 +267,8 @@ class TripControllerTest {
                 Trip pausedTrip = new Trip();
                 pausedTrip.setId("trip123");
                 pausedTrip.setRegistrationsPaused(true);
+                pausedTrip.setRegistrationCapacity(250);
+                pausedTrip.setTravelerCapacity(300);
 
                 when(tripService.getTripById("trip123"))
                                 .thenReturn(Optional.of(existingTrip));
@@ -240,10 +276,20 @@ class TripControllerTest {
                 when(tripService.pauseRegistrations(existingTrip))
                                 .thenReturn(pausedTrip);
 
+                when(registrationService.countRegistrationsByTripId("trip123"))
+                                .thenReturn(22L);
+
+                when(registrationService.countTravelersByTripId("trip123"))
+                                .thenReturn(35L);
+
                 mockMvc.perform(put("/api/trips/trip123/pause-registrations"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.id").value("trip123"))
-                                .andExpect(jsonPath("$.registrationsPaused").value(true));
+                                .andExpect(jsonPath("$.registrationsPaused").value(true))
+                                .andExpect(jsonPath("$.registrationCount").value(22))
+                                .andExpect(jsonPath("$.travelerCount").value(35))
+                                .andExpect(jsonPath("$.registrationCapacity").value(250))
+                                .andExpect(jsonPath("$.travelerCapacity").value(300));
         }
 
         @Test
@@ -255,6 +301,8 @@ class TripControllerTest {
                 Trip resumedTrip = new Trip();
                 resumedTrip.setId("trip123");
                 resumedTrip.setRegistrationsPaused(false);
+                resumedTrip.setRegistrationCapacity(250);
+                resumedTrip.setTravelerCapacity(300);
 
                 when(tripService.getTripById("trip123"))
                                 .thenReturn(Optional.of(existingTrip));
@@ -262,10 +310,20 @@ class TripControllerTest {
                 when(tripService.resumeRegistrations(existingTrip))
                                 .thenReturn(resumedTrip);
 
+                when(registrationService.countRegistrationsByTripId("trip123"))
+                                .thenReturn(22L);
+
+                when(registrationService.countTravelersByTripId("trip123"))
+                                .thenReturn(35L);
+
                 mockMvc.perform(put("/api/trips/trip123/resume-registrations"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.id").value("trip123"))
-                                .andExpect(jsonPath("$.registrationsPaused").value(false));
+                                .andExpect(jsonPath("$.registrationsPaused").value(false))
+                                .andExpect(jsonPath("$.registrationCount").value(22))
+                                .andExpect(jsonPath("$.travelerCount").value(35))
+                                .andExpect(jsonPath("$.registrationCapacity").value(250))
+                                .andExpect(jsonPath("$.travelerCapacity").value(300));
         }
 
         @Test

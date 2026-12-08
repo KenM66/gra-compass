@@ -22,7 +22,6 @@ public class Trip {
     private LocalDate startDate;
     private LocalDate endDate;
 
-    private int registrationCount;
     private int registrationCapacity;
     private int travelerCapacity;
 

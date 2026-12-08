@@ -29,48 +29,35 @@ public class TripController {
                 this.registrationService = registrationService;
         }
 
+        private TripResponse buildTripResponse(Trip trip) {
+                TripResponse response = TripResponse.from(trip);
+
+                response.setRegistrationCount(
+                                Math.toIntExact(
+                                                registrationService.countRegistrationsByTripId(
+                                                                trip.getId())));
+
+                response.setTravelerCount(
+                                Math.toIntExact(
+                                                registrationService.countTravelersByTripId(
+                                                                trip.getId())));
+
+                return response;
+        }
+
         @GetMapping
         public List<TripResponse> getAllTrips() {
                 return tripService.getAllTrips()
                                 .stream()
-                                .map(trip -> {
-                                        TripResponse response = TripResponse.from(trip);
-
-                                        long registrationCount = registrationService.countRegistrationsByTripId(
-                                                        trip.getId());
-
-                                        response.setRegistrationCount(
-                                                        Math.toIntExact(registrationCount));
-
-                                        long travelerCount = registrationService.countTravelersByTripId(
-                                                        trip.getId());
-
-                                        response.setTravelerCount(
-                                                        Math.toIntExact(travelerCount));
-
-                                        return response;
-                                })
+                                .map(this::buildTripResponse)
                                 .toList();
         }
 
         @GetMapping("/{id}")
         public ResponseEntity<TripResponse> getTripById(@PathVariable String id) {
                 return tripService.getTripById(id)
-                                .map(trip -> {
-                                        TripResponse response = TripResponse.from(trip);
-
-                                        response.setRegistrationCount(
-                                                        Math.toIntExact(
-                                                                        registrationService.countRegistrationsByTripId(
-                                                                                        id)));
-
-                                        response.setTravelerCount(
-                                                        Math.toIntExact(
-                                                                        registrationService
-                                                                                        .countTravelersByTripId(id)));
-
-                                        return ResponseEntity.ok(response);
-                                })
+                                .map(this::buildTripResponse)
+                                .map(ResponseEntity::ok)
                                 .orElseGet(() -> ResponseEntity.notFound().build());
         }
 
@@ -83,7 +70,7 @@ public class TripController {
                 URI location = URI.create("/api/trips/" + createdTrip.getId());
 
                 return ResponseEntity.created(location)
-                                .body(TripResponse.from(createdTrip));
+                                .body(buildTripResponse(createdTrip));
         }
 
         @PutMapping("/{id}")
@@ -92,8 +79,8 @@ public class TripController {
                         @Valid @RequestBody UpdateTripRequest request) {
 
                 return tripService.getTripById(id)
-                                .map(existingTrip -> TripResponse.from(
-                                                tripService.updateTrip(existingTrip, request)))
+                                .map(existingTrip -> tripService.updateTrip(existingTrip, request))
+                                .map(this::buildTripResponse)
                                 .map(ResponseEntity::ok)
                                 .orElseGet(() -> ResponseEntity.notFound().build());
         }
@@ -103,8 +90,8 @@ public class TripController {
                         @PathVariable String id) {
 
                 return tripService.getTripById(id)
-                                .map(existingTrip -> TripResponse.from(
-                                                tripService.pauseRegistrations(existingTrip)))
+                                .map(tripService::pauseRegistrations)
+                                .map(this::buildTripResponse)
                                 .map(ResponseEntity::ok)
                                 .orElseGet(() -> ResponseEntity.notFound().build());
         }
@@ -114,8 +101,8 @@ public class TripController {
                         @PathVariable String id) {
 
                 return tripService.getTripById(id)
-                                .map(existingTrip -> TripResponse.from(
-                                                tripService.resumeRegistrations(existingTrip)))
+                                .map(tripService::resumeRegistrations)
+                                .map(this::buildTripResponse)
                                 .map(ResponseEntity::ok)
                                 .orElseGet(() -> ResponseEntity.notFound().build());
         }

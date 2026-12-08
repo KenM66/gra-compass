@@ -158,6 +158,21 @@ describe("CreateTrip", () => {
     await waitFor(() => {
       expect(store.getState().trips.items).toContainEqual(createdTrip);
     });
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+
+    const [, requestOptions] = globalThis.fetch.mock.calls[0];
+
+    expect(requestOptions.method).toBe("POST");
+
+    const requestBody = JSON.parse(requestOptions.body);
+
+    expect(requestBody).not.toHaveProperty("registrationCount");
+
+    expect(requestBody).toMatchObject({
+      registrationCapacity: 0,
+      travelerCapacity: 0,
+    });
   });
   test("trims whitespace from the trip name and destination", async () => {
     const user = userEvent.setup();

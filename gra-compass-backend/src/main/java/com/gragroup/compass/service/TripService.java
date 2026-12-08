@@ -37,7 +37,6 @@ public class TripService {
         trip.setTravelerCapacity(request.getTravelerCapacity());
         trip.setRegistrationCloseDate(request.getRegistrationCloseDate());
 
-        trip.setRegistrationCount(0);
         trip.setRegistrationsPaused(false);
 
         return tripRepository.save(trip);
