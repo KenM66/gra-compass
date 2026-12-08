@@ -73,7 +73,6 @@ class TripServiceTest {
         assertEquals("Cancun, Mexico", result.getDestination());
         assertEquals(250, result.getRegistrationCapacity());
         assertEquals(300, result.getTravelerCapacity());
-        assertEquals(0, result.getRegistrationCount());
         assertFalse(result.isRegistrationsPaused());
 
         verify(tripRepository).save(any(Trip.class));
@@ -84,7 +83,6 @@ class TripServiceTest {
         Trip existingTrip = new Trip();
         existingTrip.setId("trip123");
         existingTrip.setName("Old Trip");
-        existingTrip.setRegistrationCount(42);
         existingTrip.setRegistrationsPaused(true);
 
         UpdateTripRequest request = new UpdateTripRequest();
@@ -102,8 +100,6 @@ class TripServiceTest {
         assertEquals("Orlando, Florida", result.getDestination());
         assertEquals(250, result.getRegistrationCapacity());
         assertEquals(300, result.getTravelerCapacity());
-
-        assertEquals(42, result.getRegistrationCount());
         assertTrue(result.isRegistrationsPaused());
 
         verify(tripRepository).save(existingTrip);

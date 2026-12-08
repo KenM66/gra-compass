@@ -18,7 +18,6 @@ class TripResponseTest {
         trip.setDestination("Cancun, Mexico");
         trip.setStartDate(LocalDate.of(2027, 3, 8));
         trip.setEndDate(LocalDate.of(2027, 3, 14));
-        trip.setRegistrationCount(12);
         trip.setRegistrationCapacity(250);
         trip.setTravelerCapacity(300);
         trip.setRegistrationCloseDate(LocalDate.of(2027, 2, 15));
@@ -31,7 +30,8 @@ class TripResponseTest {
         assertEquals("Cancun, Mexico", response.getDestination());
         assertEquals(LocalDate.of(2027, 3, 8), response.getStartDate());
         assertEquals(LocalDate.of(2027, 3, 14), response.getEndDate());
-        assertEquals(12, response.getRegistrationCount());
+        assertEquals(0, response.getRegistrationCount());
+        assertEquals(0, response.getTravelerCount());
         assertEquals(250, response.getRegistrationCapacity());
         assertEquals(300, response.getTravelerCapacity());
         assertEquals(

@@ -33,7 +33,6 @@ const CreateTrip = () => {
       destination: destination.trim(),
       startDate,
       endDate,
-      registrationCount: 0,
       registrationCapacity: 0,
       travelerCapacity: 0,
       registrationCloseDate: "",

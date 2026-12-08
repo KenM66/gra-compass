@@ -36,7 +36,6 @@ public class TripResponse {
         response.setDestination(trip.getDestination());
         response.setStartDate(trip.getStartDate());
         response.setEndDate(trip.getEndDate());
-        response.setRegistrationCount(trip.getRegistrationCount());
         response.setRegistrationCapacity(trip.getRegistrationCapacity());
         response.setTravelerCapacity(trip.getTravelerCapacity());
         response.setRegistrationCloseDate(trip.getRegistrationCloseDate());
