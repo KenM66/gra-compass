@@ -1,118 +1,148 @@
+import { useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
+import { fetchRegistrationsByTrip } from "../store/registrationsSlice";
 
-const MailingLabelReport = ({ registrationsByTrip }) => {
-    const [searchParams] = useSearchParams();
-    const tripId = searchParams.get("tripId");
+const EMPTY_REGISTRATIONS = [];
 
-    const tripRegistrations = registrationsByTrip[tripId] ?? [];
+const MailingLabelReport = () => {
+  const [searchParams] = useSearchParams();
+  const dispatch = useDispatch();
+  const tripId = searchParams.get("tripId");
 
-    const getMailingName = (registration) => {
-        const travelerFirstName = registration.firstName?.trim() ?? "";
-        const travelerLastName = registration.lastName?.trim() ?? "";
-        const guest = registration.guest;
+  const tripRegistrations = useSelector(
+    (state) => state.registrations.byTrip[tripId] ?? EMPTY_REGISTRATIONS,
+  );
 
-        if (!guest) {
-            return `${travelerFirstName} ${travelerLastName}`.trim();
-        }
+  const status = useSelector((state) => state.registrations.status);
 
-        const guestFirstName = guest.firstName?.trim() ?? "";
-        const guestLastName = guest.lastName?.trim() ?? "";
+  useEffect(() => {
+    if (tripId) {
+      dispatch(fetchRegistrationsByTrip(tripId));
+    }
+  }, [dispatch, tripId]);
 
-        const sameLastName =
-            travelerLastName.toLowerCase() === guestLastName.toLowerCase();
+  const getMailingName = (registration) => {
+    const travelerFirstName = registration.firstName?.trim() ?? "";
+    const travelerLastName = registration.lastName?.trim() ?? "";
 
-        if (sameLastName) {
-            return `${travelerFirstName} and ${guestFirstName} ${travelerLastName}`;
-        }
+    const travelerName = `${travelerFirstName} ${travelerLastName}`.trim();
 
-        return `${travelerFirstName} ${travelerLastName} and ${guestFirstName} ${guestLastName}`;
-    };
+    const guest = registration.guest;
 
-    const mailingLabels = tripRegistrations.map((registration) => ({
-        name: getMailingName(registration),
-        street: registration.address?.street ?? "",
-        city: registration.address?.city ?? "",
-        state: registration.address?.state ?? "",
-        zipCode: registration.address?.zipCode ?? "",
-    }));
+    if (!registration.bringingGuest || !guest) {
+      return travelerName;
+    }
 
-    const escapeCsvValue = (value) => {
-        const stringValue = String(value ?? "");
+    const guestFirstName = guest.firstName?.trim() ?? "";
+    const guestLastName = guest.lastName?.trim() ?? "";
 
-        return `"${stringValue.replace(/"/g, '""')}"`;
-    };
+    if (!guestFirstName || !guestLastName) {
+      return travelerName;
+    }
 
-    const handleDownloadCsv = () => {
-        const headers = ["Recipient", "Street", "City", "State", "ZIP"];
+    const sameLastName =
+      travelerLastName.toLowerCase() === guestLastName.toLowerCase();
 
-        const rows = mailingLabels.map((label) => [
-            label.name,
-            label.street,
-            label.city,
-            label.state,
-            label.zipCode,
-        ]);
+    if (sameLastName) {
+      return `${travelerFirstName} and ${guestFirstName} ${travelerLastName}`;
+    }
 
-        const csvContent = [
-            headers.map(escapeCsvValue).join(","),
-            ...rows.map((row) => row.map(escapeCsvValue).join(",")),
-        ].join("\n");
+    return `${travelerName} and ${guestFirstName} ${guestLastName}`;
+  };
 
-        const blob = new Blob([csvContent], {
-            type: "text/csv;charset=utf-8;",
-        });
+  const mailingLabels = tripRegistrations.map((registration) => ({
+    name: getMailingName(registration),
+    street: registration.address?.street ?? "",
+    city: registration.address?.city ?? "",
+    state: registration.address?.state ?? "",
+    zipCode: registration.address?.zipCode ?? "",
+  }));
 
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
+  const escapeCsvValue = (value) => {
+    const stringValue = String(value ?? "");
 
-        link.href = url;
-        link.download = `mailing-labels-trip-${tripId}.csv`;
+    return `"${stringValue.replace(/"/g, '""')}"`;
+  };
 
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+  const handleDownloadCsv = () => {
+    const headers = ["Recipient", "Street", "City", "State", "ZIP"];
 
-        URL.revokeObjectURL(url);
-    };
+    const rows = mailingLabels.map((label) => [
+      label.name,
+      label.street,
+      label.city,
+      label.state,
+      label.zipCode,
+    ]);
 
-    return (
-        <main>
-            <h1>Mailing Labels</h1>
-            {mailingLabels.length > 0 && (
-                <button type="button" onClick={handleDownloadCsv}>
-                    Download CSV
-                </button>
-            )}
+    const csvContent = [
+      headers.map(escapeCsvValue).join(","),
+      ...rows.map((row) => row.map(escapeCsvValue).join(",")),
+    ].join("\n");
 
-            {mailingLabels.length === 0 ? (
-                <p>No mailing labels are available for this trip.</p>
-            ) : (
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Recipient</th>
-                            <th>Street</th>
-                            <th>City</th>
-                            <th>State</th>
-                            <th>ZIP</th>
-                        </tr>
-                    </thead>
+    const blob = new Blob([csvContent], {
+      type: "text/csv;charset=utf-8;",
+    });
 
-                    <tbody>
-                        {mailingLabels.map((label, index) => (
-                            <tr key={index}>
-                                <td>{label.name}</td>
-                                <td>{label.street}</td>
-                                <td>{label.city}</td>
-                                <td>{label.state}</td>
-                                <td>{label.zipCode}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            )}
-        </main>
-    );
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = `mailing-labels-trip-${tripId}.csv`;
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <main>
+      <h1>Mailing Labels</h1>
+
+      {!tripId ? (
+        <p>No trip selected.</p>
+      ) : status === "loading" || status === "idle" ? (
+        <p>Loading mailing labels...</p>
+      ) : status === "failed" ? (
+        <p role="alert">Failed to load mailing labels.</p>
+      ) : mailingLabels.length === 0 ? (
+        <p>No mailing labels are available for this trip.</p>
+      ) : (
+        <>
+          <button type="button" onClick={handleDownloadCsv}>
+            Download CSV
+          </button>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Recipient</th>
+                <th>Street</th>
+                <th>City</th>
+                <th>State</th>
+                <th>ZIP</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {mailingLabels.map((label, index) => (
+                <tr key={index}>
+                  <td>{label.name}</td>
+                  <td>{label.street}</td>
+                  <td>{label.city}</td>
+                  <td>{label.state}</td>
+                  <td>{label.zipCode}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </main>
+  );
 };
 
 export default MailingLabelReport;

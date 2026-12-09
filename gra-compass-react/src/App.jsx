@@ -130,7 +130,7 @@ const App = () => {
           path="/reports/mailing-labels"
           element={
             <ProtectedRoute isAuthenticated={isAuthenticated}>
-              <MailingLabelReport registrationsByTrip={registrationsByTrip} />
+              <MailingLabelReport />
             </ProtectedRoute>
           }
         />
