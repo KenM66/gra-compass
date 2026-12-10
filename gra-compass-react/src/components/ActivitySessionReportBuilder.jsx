@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { fetchActivities } from "../store/activitiesSlice";
-import selectionsByTrip from "../data/mockTripSelections";
 
 const ActivitySessionReportBuilder = ({ tripId }) => {
   const navigate = useNavigate();

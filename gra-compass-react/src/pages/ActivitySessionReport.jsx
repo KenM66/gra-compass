@@ -3,7 +3,6 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { fetchRegistrationsByTrip } from "../store/registrationsSlice";
 import { fetchActivities } from "../store/activitiesSlice";
-import selectionsByTrip from "../data/mockTripSelections";
 
 import "../styles/ActivitySessionReport.css";
 

@@ -112,9 +112,9 @@ describe("CreateTrip", () => {
       "End date cannot be before the start date.",
     );
 
-    expect(alertSpy).toHaveBeenCalledWith(
-      "End date cannot be before the start date.",
-    );
+    expect(store.getState().trips.items).toEqual(tripsBeforeSubmit);
+
+    expect(globalThis.fetch).not.toHaveBeenCalled();
 
     alertSpy.mockRestore();
   });

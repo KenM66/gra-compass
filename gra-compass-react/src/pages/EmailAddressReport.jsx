@@ -1,27 +1,29 @@
-
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
 import { fetchRegistrationsByTrip } from "../store/registrationsSlice";
 import "../styles/EmailAddressReport.css";
 
+const EMPTY_REGISTRATIONS = [];
+
 const EmailAddressReport = () => {
   const [searchParams] = useSearchParams();
-  const dispatch = useDispatch();
-  const [copyMessage, setCopyMessage] = useState("");
   const tripId = searchParams.get("tripId");
 
+  return <EmailAddressReportContent key={tripId} tripId={tripId} />;
+};
+
+const EmailAddressReportContent = ({ tripId }) => {
+  const dispatch = useDispatch();
+  const [copyMessage, setCopyMessage] = useState("");
+
   const tripRegistrations = useSelector(
-    (state) => state.registrations.byTrip[tripId] ?? [],
+    (state) => state.registrations.byTrip[tripId] ?? EMPTY_REGISTRATIONS,
   );
 
-  const status = useSelector(
-    (state) => state.registrations.status,
-  );
+  const status = useSelector((state) => state.registrations.status);
 
   useEffect(() => {
-    setCopyMessage("");
-
     if (tripId) {
       dispatch(fetchRegistrationsByTrip(tripId));
     }
@@ -56,11 +58,7 @@ const EmailAddressReport = () => {
           <button
             type="button"
             onClick={handleCopyAddresses}
-            disabled={
-              !tripId ||
-              status !== "succeeded" ||
-              !emailAddresses
-            }
+            disabled={!tripId || status !== "succeeded" || !emailAddresses}
           >
             Copy All Addresses
           </button>
@@ -80,9 +78,7 @@ const EmailAddressReport = () => {
           ) : status === "failed" ? (
             <p role="alert">Failed to load email addresses.</p>
           ) : (
-            <p>
-              {emailAddresses || "No email addresses found for this trip."}
-            </p>
+            <p>{emailAddresses || "No email addresses found for this trip."}</p>
           )}
         </div>
       </div>
