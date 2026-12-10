@@ -52,6 +52,7 @@ const RegistrationDetails = () => {
     airport: "",
     tsaPrecheck: false,
     passportNumber: "",
+    passportIssueDate: "",
     passportExpiration: "",
   });
 
@@ -479,6 +480,7 @@ const RegistrationDetails = () => {
                   airport: registration.airport || "",
                   tsaPrecheck: registration.tsaPrecheck ?? false,
                   passportNumber: registration.passportNumber || "",
+                  passportIssueDate: registration.passportIssueDate || "",
                   passportExpiration: registration.passportExpiration || "",
                 });
 
@@ -549,6 +551,25 @@ const RegistrationDetails = () => {
               <strong>{registration.passportNumber}</strong>
             )}
           </div>
+          <div className="detail-row">
+            <span>Passport Issue Date</span>
+
+            {isEditingTravelInfo ? (
+              <input
+                type="date"
+                aria-label="Passport Issue Date"
+                value={editTravelInfo.passportIssueDate}
+                onChange={(event) =>
+                  setEditTravelInfo({
+                    ...editTravelInfo,
+                    passportIssueDate: event.target.value,
+                  })
+                }
+              />
+            ) : (
+              <strong>{formatDate(registration.passportIssueDate)}</strong>
+            )}
+          </div>
 
           <div className="detail-row">
             <span>Passport Expiration</span>
@@ -600,6 +621,7 @@ const RegistrationDetails = () => {
                     airport: registration.airport || "",
                     tsaPrecheck: registration.tsaPrecheck ?? false,
                     passportNumber: registration.passportNumber || "",
+                    passportIssueDate: registration.passportIssueDate || "",
                     passportExpiration: registration.passportExpiration || "",
                   });
 
@@ -660,6 +682,7 @@ const RegistrationDetails = () => {
                     phone: "",
                     dateOfBirth: "",
                     passportNumber: "",
+                    passportIssueDate: "",
                     passportExpiration: "",
                     accessibility: "",
                     dietaryRequirements: "",

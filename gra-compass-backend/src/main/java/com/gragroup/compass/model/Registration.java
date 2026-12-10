@@ -8,6 +8,10 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.util.List;
 
+import java.time.LocalDate;
+import org.springframework.data.convert.ValueConverter;
+import com.gragroup.compass.converter.LocalDateStringConverter;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -25,13 +29,19 @@ public class Registration {
     private String preferredName;
     private String email;
     private String phone;
-    private String dateOfBirth;
+
+    @ValueConverter(LocalDateStringConverter.class)
+    private LocalDate dateOfBirth;
 
     private Address address;
 
     private boolean tsaPrecheck;
     private String passportNumber;
-    private String passportExpiration;
+    @ValueConverter(LocalDateStringConverter.class)
+    private LocalDate passportIssueDate;
+
+    @ValueConverter(LocalDateStringConverter.class)
+    private LocalDate passportExpiration;
     private String airport;
     private String sex;
 

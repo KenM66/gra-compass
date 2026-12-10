@@ -1,9 +1,12 @@
 package com.gragroup.compass.model;
 
+import com.gragroup.compass.converter.LocalDateStringConverter;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.springframework.data.convert.ValueConverter;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Getter
@@ -16,17 +19,22 @@ public class Guest {
     private String preferredName;
     private String email;
     private String phone;
-
     private String accessibility;
     private String dietaryRequirements;
-
     private String airport;
-    private String dateOfBirth;
+
+    @ValueConverter(LocalDateStringConverter.class)
+    private LocalDate dateOfBirth;
+
     private String sex;
-
     private String passportNumber;
-    private String passportExpiration;
-    private boolean tsaPrecheck;
 
+    @ValueConverter(LocalDateStringConverter.class)
+    private LocalDate passportIssueDate;
+
+    @ValueConverter(LocalDateStringConverter.class)
+    private LocalDate passportExpiration;
+
+    private boolean tsaPrecheck;
     private List<ActivitySelection> activities;
 }

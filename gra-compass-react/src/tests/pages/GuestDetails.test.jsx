@@ -1928,4 +1928,146 @@ describe("GuestDetails", () => {
 
     expect(screen.getByText("Traveler Details Page")).toBeInTheDocument();
   });
+
+  test.each([
+    [null, "2024-05-18", "2024-05-18", "05/18/2024"],
+    ["2021-05-18", "2024-05-18", "2024-05-18", "05/18/2024"],
+    ["2021-05-18", "", null, "Not Provided"],
+  ])(
+    "saves guest passport issue date from %s to %s",
+    async (initialDate, enteredDate, savedDate, displayedDate) => {
+      const user = userEvent.setup();
+
+      const initialRegistration = {
+        ...registration,
+        passportIssueDate: "2022-06-15",
+        guest: {
+          ...registration.guest,
+          passportIssueDate: initialDate,
+        },
+      };
+
+      const store = renderGuestDetails({
+        1: [initialRegistration],
+      });
+
+      await user.click(screen.getAllByRole("button", { name: "Edit" })[1]);
+
+      const dateInput = screen.getByLabelText("Passport Issue Date");
+
+      expect(dateInput).toHaveAttribute("type", "date");
+      expect(dateInput).toHaveValue(initialDate ?? "");
+
+      fireEvent.change(dateInput, {
+        target: { value: enteredDate },
+      });
+
+      globalThis.fetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          ...initialRegistration,
+          guest: {
+            ...initialRegistration.guest,
+            passportIssueDate: savedDate,
+          },
+        }),
+      });
+
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => {
+        expect(
+          screen.queryByLabelText("Passport Issue Date"),
+        ).not.toBeInTheDocument();
+
+        expect(
+          store.getState().registrations.byTrip[1][0].guest.passportIssueDate,
+        ).toBe(savedDate);
+      });
+
+      const putCall = globalThis.fetch.mock.calls.find(
+        ([, options]) => options?.method === "PUT",
+      );
+
+      const requestBody = JSON.parse(putCall[1].body);
+
+      expect(requestBody.guest.passportIssueDate).toBe(enteredDate);
+      expect(requestBody.passportIssueDate).toBe("2022-06-15");
+      expect(requestBody.guest.passportExpiration).toBe(
+        registration.guest.passportExpiration,
+      );
+      expect(requestBody.guest.dateOfBirth).toBe(
+        registration.guest.dateOfBirth,
+      );
+      expect(requestBody.guest.activities).toEqual(
+        registration.guest.activities,
+      );
+
+      const issueDateRow = screen
+        .getByText("Passport Issue Date")
+        .closest(".detail-row");
+
+      expect(issueDateRow.querySelector("strong")).toHaveTextContent(
+        displayedDate,
+      );
+    },
+  );
+
+  test("displays an existing guest passport issue date", () => {
+    renderGuestDetails({
+      1: [
+        {
+          ...registration,
+          guest: {
+            ...registration.guest,
+            passportIssueDate: "2021-05-18",
+          },
+        },
+      ],
+    });
+
+    expect(screen.getByText("05/18/2021")).toBeInTheDocument();
+  });
+
+  test("cancels guest passport issue date changes without saving", async () => {
+    const user = userEvent.setup();
+
+    const initialRegistration = {
+      ...registration,
+      guest: {
+        ...registration.guest,
+        passportIssueDate: "2021-05-18",
+      },
+    };
+
+    const store = renderGuestDetails({
+      1: [initialRegistration],
+    });
+
+    await user.click(screen.getAllByRole("button", { name: "Edit" })[1]);
+
+    fireEvent.change(screen.getByLabelText("Passport Issue Date"), {
+      target: { value: "2024-05-18" },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.getByText("05/18/2021")).toBeInTheDocument();
+
+    expect(
+      globalThis.fetch.mock.calls.filter(
+        ([, options]) => options?.method === "PUT",
+      ),
+    ).toHaveLength(0);
+
+    expect(store.getState().registrations.byTrip[1][0]).toEqual(
+      initialRegistration,
+    );
+
+    await user.click(screen.getAllByRole("button", { name: "Edit" })[1]);
+
+    expect(screen.getByLabelText("Passport Issue Date")).toHaveValue(
+      "2021-05-18",
+    );
+  });
 });
