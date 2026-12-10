@@ -24,6 +24,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import java.util.NoSuchElementException;
+import java.time.LocalDate;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @WebMvcTest(RegistrationController.class)
 class RegistrationControllerTest {
@@ -566,5 +569,112 @@ class RegistrationControllerTest {
                 verify(guestActivityReservationRetryService)
                                 .switchGuestActivitySession(
                                                 "trip123", 1047, "activity123", 1, 2);
+        }
+
+        @Test
+        void shouldAcceptAndReturnTravelerAndGuestDates() throws Exception {
+
+                when(registrationService.updateRegistration(
+                                org.mockito.ArgumentMatchers.eq("trip123"),
+                                org.mockito.ArgumentMatchers.eq(1047),
+                                any(Registration.class)))
+                                .thenAnswer(invocation -> {
+
+                                        Registration registration = invocation.getArgument(2);
+
+                                        assertEquals(LocalDate.of(1987, 6, 9),
+                                                        registration.getDateOfBirth());
+                                        assertEquals(LocalDate.of(2024, 3, 15),
+                                                        registration.getPassportIssueDate());
+                                        assertEquals(LocalDate.of(2034, 3, 15),
+                                                        registration.getPassportExpiration());
+
+                                        assertEquals(LocalDate.of(1990, 8, 20),
+                                                        registration.getGuest().getDateOfBirth());
+                                        assertEquals(LocalDate.of(2025, 4, 10),
+                                                        registration.getGuest().getPassportIssueDate());
+                                        assertEquals(LocalDate.of(2035, 4, 10),
+                                                        registration.getGuest().getPassportExpiration());
+
+                                        return Optional.of(registration);
+                                });
+
+                mockMvc.perform(put("/api/trips/trip123/registrations/1047")
+                                .contentType("application/json")
+                                .content("""
+                                                {
+                                                    "dateOfBirth": "1987-06-09",
+                                                    "passportIssueDate": "2024-03-15",
+                                                    "passportExpiration": "2034-03-15",
+                                                    "bringingGuest": true,
+                                                    "guest": {
+                                                        "dateOfBirth": "1990-08-20",
+                                                        "passportIssueDate": "2025-04-10",
+                                                        "passportExpiration": "2035-04-10"
+                                                    }
+                                                }
+                                                """))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.dateOfBirth").value("1987-06-09"))
+                                .andExpect(jsonPath("$.passportIssueDate").value("2024-03-15"))
+                                .andExpect(jsonPath("$.passportExpiration").value("2034-03-15"))
+                                .andExpect(jsonPath("$.guest.dateOfBirth").value("1990-08-20"))
+                                .andExpect(jsonPath("$.guest.passportIssueDate").value("2025-04-10"))
+                                .andExpect(jsonPath("$.guest.passportExpiration").value("2035-04-10"));
+        }
+
+        @Test
+        void shouldAcceptEmptyAndNullDates() throws Exception {
+
+                when(registrationService.updateRegistration(
+                                org.mockito.ArgumentMatchers.eq("trip123"),
+                                org.mockito.ArgumentMatchers.eq(1047),
+                                any(Registration.class)))
+                                .thenAnswer(invocation -> {
+
+                                        Registration registration = invocation.getArgument(2);
+
+                                        assertNull(registration.getDateOfBirth());
+                                        assertNull(registration.getPassportIssueDate());
+                                        assertNull(registration.getPassportExpiration());
+
+                                        assertNull(registration.getGuest().getDateOfBirth());
+                                        assertNull(registration.getGuest().getPassportIssueDate());
+                                        assertNull(registration.getGuest().getPassportExpiration());
+
+                                        return Optional.of(registration);
+                                });
+
+                mockMvc.perform(put("/api/trips/trip123/registrations/1047")
+                                .contentType("application/json")
+                                .content("""
+                                                {
+                                                    "dateOfBirth": "",
+                                                    "passportIssueDate": null,
+                                                    "passportExpiration": "",
+                                                    "bringingGuest": true,
+                                                    "guest": {
+                                                        "dateOfBirth": null,
+                                                        "passportIssueDate": "",
+                                                        "passportExpiration": null
+                                                    }
+                                                }
+                                                """))
+                                .andExpect(status().isOk());
+        }
+
+        @Test
+        void shouldRejectInvalidCalendarDate() throws Exception {
+
+                mockMvc.perform(put("/api/trips/trip123/registrations/1047")
+                                .contentType("application/json")
+                                .content("""
+                                                {
+                                                    "passportIssueDate": "2026-02-30"
+                                                }
+                                                """))
+                                .andExpect(status().isBadRequest());
+
+                verifyNoInteractions(registrationService);
         }
 }

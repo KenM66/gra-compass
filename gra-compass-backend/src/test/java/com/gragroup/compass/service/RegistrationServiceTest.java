@@ -15,6 +15,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import java.util.List;
+import java.time.LocalDate;
 
 class RegistrationServiceTest {
 
@@ -353,6 +354,88 @@ class RegistrationServiceTest {
                 verify(registrationRepository).save(existing);
 
                 verifyNoMoreInteractions(registrationRepository);
+        }
+
+        @Test
+        void shouldUpdateTravelerAndGuestDates() {
+
+                Registration existing = new Registration();
+                existing.setBringingGuest(true);
+                existing.setGuest(new Guest());
+
+                Registration updated = new Registration();
+                updated.setBringingGuest(true);
+                updated.setDateOfBirth(LocalDate.of(1987, 6, 9));
+                updated.setPassportIssueDate(LocalDate.of(2024, 3, 15));
+                updated.setPassportExpiration(LocalDate.of(2034, 3, 15));
+
+                Guest guest = new Guest();
+                guest.setDateOfBirth(LocalDate.of(1990, 8, 20));
+                guest.setPassportIssueDate(LocalDate.of(2025, 4, 10));
+                guest.setPassportExpiration(LocalDate.of(2035, 4, 10));
+
+                updated.setGuest(guest);
+
+                when(registrationRepository.findByTripIdAndTravelerNumber(
+                                "trip123", 1047))
+                                .thenReturn(Optional.of(existing));
+
+                when(registrationRepository.save(any(Registration.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
+
+                Registration saved = registrationService.updateRegistration(
+                                "trip123", 1047, updated).orElseThrow();
+
+                assertEquals(LocalDate.of(1987, 6, 9), saved.getDateOfBirth());
+                assertEquals(LocalDate.of(2024, 3, 15), saved.getPassportIssueDate());
+                assertEquals(LocalDate.of(2034, 3, 15), saved.getPassportExpiration());
+
+                assertEquals(LocalDate.of(1990, 8, 20), saved.getGuest().getDateOfBirth());
+                assertEquals(LocalDate.of(2025, 4, 10), saved.getGuest().getPassportIssueDate());
+                assertEquals(LocalDate.of(2035, 4, 10), saved.getGuest().getPassportExpiration());
+
+                verify(registrationRepository).save(existing);
+        }
+
+        @Test
+        void shouldAllowClearingTravelerAndGuestDates() {
+
+                Registration existing = new Registration();
+                existing.setBringingGuest(true);
+                existing.setDateOfBirth(LocalDate.of(1987, 6, 9));
+                existing.setPassportIssueDate(LocalDate.of(2024, 3, 15));
+                existing.setPassportExpiration(LocalDate.of(2034, 3, 15));
+
+                Guest existingGuest = new Guest();
+                existingGuest.setDateOfBirth(LocalDate.of(1990, 8, 20));
+                existingGuest.setPassportIssueDate(LocalDate.of(2025, 4, 10));
+                existingGuest.setPassportExpiration(LocalDate.of(2035, 4, 10));
+
+                existing.setGuest(existingGuest);
+
+                Registration updated = new Registration();
+                updated.setBringingGuest(true);
+                updated.setGuest(new Guest());
+
+                when(registrationRepository.findByTripIdAndTravelerNumber(
+                                "trip123", 1047))
+                                .thenReturn(Optional.of(existing));
+
+                when(registrationRepository.save(any(Registration.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
+
+                Registration saved = registrationService.updateRegistration(
+                                "trip123", 1047, updated).orElseThrow();
+
+                assertNull(saved.getDateOfBirth());
+                assertNull(saved.getPassportIssueDate());
+                assertNull(saved.getPassportExpiration());
+
+                assertNull(saved.getGuest().getDateOfBirth());
+                assertNull(saved.getGuest().getPassportIssueDate());
+                assertNull(saved.getGuest().getPassportExpiration());
+
+                verify(registrationRepository).save(existing);
         }
 
 }
