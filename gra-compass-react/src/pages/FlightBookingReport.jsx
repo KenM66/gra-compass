@@ -36,6 +36,7 @@ const FlightBookingReport = () => {
       dateOfBirth: registration.dateOfBirth,
       sex: registration.sex,
       passportNumber: registration.passportNumber,
+      passportIssueDate: registration.passportIssueDate,
       passportExpiration: registration.passportExpiration,
       tsaPrecheck: registration.tsaPrecheck,
       address: registration.address?.street || "",
@@ -63,6 +64,7 @@ const FlightBookingReport = () => {
       dateOfBirth: registration.guest.dateOfBirth,
       sex: registration.guest.sex,
       passportNumber: registration.guest.passportNumber,
+      passportIssueDate: registration.guest.passportIssueDate,
       passportExpiration: registration.guest.passportExpiration,
       tsaPrecheck: registration.guest.tsaPrecheck,
       address: registration.guest.address?.street || "",
@@ -127,6 +129,7 @@ const FlightBookingReport = () => {
                 <th>DOB</th>
                 <th>Sex</th>
                 <th>Passport Number</th>
+                <th>Passport Issue Date</th>
                 <th>Passport Expiration</th>
                 <th>TSA PreCheck</th>
                 <th>Address</th>
@@ -155,6 +158,7 @@ const FlightBookingReport = () => {
                   <td>{traveler.dateOfBirth}</td>
                   <td>{traveler.sex}</td>
                   <td>{traveler.passportNumber || "N/A"}</td>
+                  <td>{traveler.passportIssueDate || "N/A"}</td>
                   <td>{traveler.passportExpiration || "N/A"}</td>
                   <td>{traveler.tsaPrecheck ? "Yes" : "No"}</td>
                   <td>{traveler.address}</td>

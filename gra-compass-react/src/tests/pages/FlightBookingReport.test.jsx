@@ -189,7 +189,7 @@ describe("FlightBookingReport", () => {
       screen.getAllByRole("cell", {
         name: "N/A",
       }),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
 
     expect(
       screen.getByRole("button", {
@@ -437,4 +437,75 @@ describe("FlightBookingReport", () => {
       }),
     ).toBeInTheDocument();
   });
+
+  test.each([
+    ["2020-08-12", "2021-05-18", "2020-08-12", "2021-05-18"],
+    [null, "2021-05-18", "N/A", "2021-05-18"],
+    ["2020-08-12", null, "2020-08-12", "N/A"],
+    [undefined, undefined, "N/A", "N/A"],
+  ])(
+    "displays primary passport issue date %s and guest passport issue date %s",
+    (primaryDate, guestDate, expectedPrimary, expectedGuest) => {
+      renderFlightBookingReport({
+        registrationsByTrip: {
+          1: [
+            {
+              travelerNumber: "1001",
+              firstName: "Alex",
+              lastName: "Traveler",
+              bringingGuest: true,
+              airport: "CLE",
+              tsaPrecheck: true,
+              passportNumber: "123456789",
+              passportIssueDate: primaryDate,
+              passportExpiration: "2030-08-12",
+              guest: {
+                firstName: "Jamie",
+                lastName: "Guest",
+                airport: "ORD",
+                tsaPrecheck: false,
+                passportNumber: "987654321",
+                passportIssueDate: guestDate,
+                passportExpiration: "2031-05-18",
+              },
+            },
+          ],
+        },
+      });
+
+      const headers = screen.getAllByRole("columnheader");
+
+      const issueDateHeader = screen.getByRole("columnheader", {
+        name: "Passport Issue Date",
+      });
+
+      const issueDateIndex = headers.indexOf(issueDateHeader);
+
+      expect(issueDateIndex).toBeGreaterThan(0);
+      expect(headers[issueDateIndex - 1]).toHaveTextContent("Passport Number");
+      expect(headers[issueDateIndex + 1]).toHaveTextContent(
+        "Passport Expiration",
+      );
+
+      const primaryRow = screen
+        .getByRole("cell", { name: "Alex" })
+        .closest("tr");
+
+      const guestRow = screen
+        .getByRole("cell", { name: "Jamie" })
+        .closest("tr");
+
+      const primaryCells = within(primaryRow).getAllByRole("cell");
+      const guestCells = within(guestRow).getAllByRole("cell");
+
+      expect(primaryCells).toHaveLength(headers.length);
+      expect(guestCells).toHaveLength(headers.length);
+
+      expect(primaryCells[issueDateIndex]).toHaveTextContent(expectedPrimary);
+      expect(guestCells[issueDateIndex]).toHaveTextContent(expectedGuest);
+
+      expect(primaryCells[issueDateIndex + 1]).toHaveTextContent("2030-08-12");
+      expect(guestCells[issueDateIndex + 1]).toHaveTextContent("2031-05-18");
+    },
+  );
 });

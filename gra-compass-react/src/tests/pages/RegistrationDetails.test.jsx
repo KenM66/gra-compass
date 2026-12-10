@@ -650,6 +650,7 @@ describe("RegistrationDetails", () => {
       phone: "",
       dateOfBirth: "",
       passportNumber: "",
+      passportIssueDate: "",
       passportExpiration: "",
       accessibility: "",
       dietaryRequirements: "",
@@ -1900,5 +1901,128 @@ describe("RegistrationDetails", () => {
     );
     expect(requestBody.dietaryRequirements).toBe("Gluten-free");
     expect(requestBody.travelerNumber).toBe(1047);
+  });
+
+  test.each([
+    [null, "2024-03-15", "2024-03-15", "03/15/2024"],
+    ["2020-08-12", "2024-03-15", "2024-03-15", "03/15/2024"],
+    ["2020-08-12", "", null, null],
+  ])(
+    "saves traveler passport issue date from %s to %s",
+    async (initialDate, enteredDate, savedDate, displayedDate) => {
+      const user = userEvent.setup();
+
+      const initialRegistration = {
+        ...registration,
+        passportIssueDate: initialDate,
+      };
+
+      const store = renderRegistrationDetails({
+        1: [initialRegistration],
+      });
+
+      await user.click(screen.getAllByRole("button", { name: "Edit" })[1]);
+
+      const dateInput = screen.getByLabelText("Passport Issue Date");
+
+      expect(dateInput).toHaveAttribute("type", "date");
+      expect(dateInput).toHaveValue(initialDate ?? "");
+
+      fireEvent.change(dateInput, {
+        target: { value: enteredDate },
+      });
+
+      globalThis.fetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          ...initialRegistration,
+          passportIssueDate: savedDate,
+        }),
+      });
+
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => {
+        expect(
+          screen.queryByLabelText("Passport Issue Date"),
+        ).not.toBeInTheDocument();
+
+        expect(
+          store.getState().registrations.byTrip[1][0].passportIssueDate,
+        ).toBe(savedDate);
+      });
+
+      const putCall = globalThis.fetch.mock.calls.find(
+        ([, options]) => options?.method === "PUT",
+      );
+
+      const requestBody = JSON.parse(putCall[1].body);
+
+      expect(requestBody.passportIssueDate).toBe(enteredDate);
+      expect(requestBody.passportExpiration).toBe(
+        registration.passportExpiration,
+      );
+      expect(requestBody.dateOfBirth).toBe(registration.dateOfBirth);
+      expect(requestBody.guest).toEqual(registration.guest);
+      expect(requestBody.activities).toEqual(registration.activities);
+
+      if (displayedDate) {
+        expect(screen.getByText(displayedDate)).toBeInTheDocument();
+      } else {
+        expect(screen.queryByText("08/12/2020")).not.toBeInTheDocument();
+      }
+    },
+  );
+
+  test("displays an existing traveler passport issue date", () => {
+    renderRegistrationDetails({
+      1: [
+        {
+          ...registration,
+          passportIssueDate: "2020-08-12",
+        },
+      ],
+    });
+
+    expect(screen.getByText("08/12/2020")).toBeInTheDocument();
+  });
+
+  test("cancels traveler passport issue date changes without saving", async () => {
+    const user = userEvent.setup();
+
+    const initialRegistration = {
+      ...registration,
+      passportIssueDate: "2020-08-12",
+    };
+
+    const store = renderRegistrationDetails({
+      1: [initialRegistration],
+    });
+
+    await user.click(screen.getAllByRole("button", { name: "Edit" })[1]);
+
+    fireEvent.change(screen.getByLabelText("Passport Issue Date"), {
+      target: { value: "2024-03-15" },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.getByText("08/12/2020")).toBeInTheDocument();
+
+    expect(
+      globalThis.fetch.mock.calls.filter(
+        ([, options]) => options?.method === "PUT",
+      ),
+    ).toHaveLength(0);
+
+    expect(store.getState().registrations.byTrip[1][0]).toEqual(
+      initialRegistration,
+    );
+
+    await user.click(screen.getAllByRole("button", { name: "Edit" })[1]);
+
+    expect(screen.getByLabelText("Passport Issue Date")).toHaveValue(
+      "2020-08-12",
+    );
   });
 });

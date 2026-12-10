@@ -45,6 +45,7 @@ const GuestDetails = () => {
   const [editTravelInfo, setEditTravelInfo] = useState({
     airport: "",
     passportNumber: "",
+    passportIssueDate: "",
     passportExpiration: "",
   });
 
@@ -261,6 +262,7 @@ const GuestDetails = () => {
     setEditTravelInfo({
       airport: guest.airport || "",
       passportNumber: guest.passportNumber || "",
+      passportIssueDate: guest.passportIssueDate || "",
       passportExpiration: guest.passportExpiration || "",
       passportIssuingCountry: guest.passportIssuingCountry || "",
       nationality: guest.nationality || "",
@@ -507,6 +509,7 @@ const GuestDetails = () => {
               setEditTravelInfo({
                 airport: guest.airport || "",
                 passportNumber: guest.passportNumber || "",
+                passportIssueDate: guest.passportIssueDate || "",
                 passportExpiration: guest.passportExpiration || "",
                 passportIssuingCountry: guest.passportIssuingCountry || "",
                 nationality: guest.nationality || "",
@@ -555,6 +558,27 @@ const GuestDetails = () => {
             />
           ) : (
             <strong>{guest.passportNumber || "Not Provided"}</strong>
+          )}
+        </div>
+        <div className="detail-row">
+          <span>Passport Issue Date</span>
+
+          {isEditingTravelInfo ? (
+            <input
+              type="date"
+              aria-label="Passport Issue Date"
+              value={editTravelInfo.passportIssueDate}
+              onChange={(event) =>
+                setEditTravelInfo({
+                  ...editTravelInfo,
+                  passportIssueDate: event.target.value,
+                })
+              }
+            />
+          ) : (
+            <strong>
+              {formatDate(guest.passportIssueDate, "Not Provided")}
+            </strong>
           )}
         </div>
 
