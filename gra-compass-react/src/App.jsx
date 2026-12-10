@@ -146,7 +146,7 @@ const App = () => {
           path="/reports/excursion-list"
           element={
             <ProtectedRoute isAuthenticated={isAuthenticated}>
-              <ExcursionListReport registrationsByTrip={registrationsByTrip} />
+              <ExcursionListReport />
             </ProtectedRoute>
           }
         />
