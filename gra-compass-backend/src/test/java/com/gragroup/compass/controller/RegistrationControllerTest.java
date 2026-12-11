@@ -27,6 +27,8 @@ import java.util.NoSuchElementException;
 import java.time.LocalDate;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 @WebMvcTest(RegistrationController.class)
 class RegistrationControllerTest {
@@ -676,5 +678,96 @@ class RegistrationControllerTest {
                                 .andExpect(status().isBadRequest());
 
                 verifyNoInteractions(registrationService);
+        }
+
+        // =====================================================
+        // REGISTRATION ACTIVATION MAPPING TESTS
+        // =====================================================
+
+        @Test
+        void shouldDefaultRegistrationToActiveWhenStatusIsOmitted()
+                        throws Exception {
+
+                when(registrationService.updateRegistration(
+                                org.mockito.ArgumentMatchers.eq("trip123"),
+                                org.mockito.ArgumentMatchers.eq(1047),
+                                any(Registration.class)))
+                                .thenAnswer(invocation -> {
+
+                                        Registration registration = invocation.getArgument(2);
+
+                                        assertTrue(registration.isActive());
+
+                                        return Optional.of(registration);
+                                });
+
+                mockMvc.perform(put("/api/trips/trip123/registrations/1047")
+                                .contentType("application/json")
+                                .content("""
+                                                {
+                                                    "firstName": "Robert"
+                                                }
+                                                """))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.isActive").value(true))
+                                .andExpect(jsonPath("$.active").doesNotHaveJsonPath());
+        }
+
+        @Test
+        void shouldAcceptAndReturnExplicitlyActiveRegistration()
+                        throws Exception {
+
+                when(registrationService.updateRegistration(
+                                org.mockito.ArgumentMatchers.eq("trip123"),
+                                org.mockito.ArgumentMatchers.eq(1047),
+                                any(Registration.class)))
+                                .thenAnswer(invocation -> {
+
+                                        Registration registration = invocation.getArgument(2);
+
+                                        assertTrue(registration.isActive());
+
+                                        return Optional.of(registration);
+                                });
+
+                mockMvc.perform(put("/api/trips/trip123/registrations/1047")
+                                .contentType("application/json")
+                                .content("""
+                                                {
+                                                    "isActive": true
+                                                }
+                                                """))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.isActive").value(true))
+                                .andExpect(jsonPath("$.active").doesNotHaveJsonPath());
+        }
+
+        @Test
+        void shouldAcceptAndReturnExplicitlyInactiveRegistration()
+                        throws Exception {
+
+                when(registrationService.updateRegistration(
+                                org.mockito.ArgumentMatchers.eq("trip123"),
+                                org.mockito.ArgumentMatchers.eq(1047),
+                                any(Registration.class)))
+                                .thenAnswer(invocation -> {
+
+                                        Registration registration = invocation.getArgument(2);
+
+                                        assertFalse(registration.isActive());
+
+                                        return Optional.of(registration);
+                                });
+
+                mockMvc.perform(put("/api/trips/trip123/registrations/1047")
+                                .contentType("application/json")
+                                .content("""
+                                                {
+                                                    "isActive": false
+                                                }
+                                                """))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.isActive").value(false))
+                                .andExpect(jsonPath("$.active").doesNotHaveJsonPath());
         }
 }

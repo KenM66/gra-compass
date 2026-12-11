@@ -11,6 +11,8 @@ import java.util.List;
 import java.time.LocalDate;
 import org.springframework.data.convert.ValueConverter;
 import com.gragroup.compass.converter.LocalDateStringConverter;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 @Getter
 @Setter
@@ -23,6 +25,9 @@ public class Registration {
 
     private String tripId;
     private int travelerNumber;
+    @Field("isActive")
+    @JsonProperty("isActive")
+    private boolean active = true;
 
     private String firstName;
     private String lastName;
