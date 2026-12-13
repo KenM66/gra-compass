@@ -22,12 +22,16 @@ public class RegistrationService {
         }
 
         public long countRegistrationsByTripId(String tripId) {
-                return registrationRepository.countByTripId(tripId);
+                return registrationRepository.findByTripId(tripId)
+                                .stream()
+                                .filter(Registration::isActive)
+                                .count();
         }
 
         public long countTravelersByTripId(String tripId) {
                 return registrationRepository.findByTripId(tripId)
                                 .stream()
+                                .filter(Registration::isActive)
                                 .mapToLong(registration -> registration.isBringingGuest()
                                                 && registration.getGuest() != null ? 2 : 1)
                                 .sum();
@@ -53,6 +57,14 @@ public class RegistrationService {
                 return registrationRepository
                                 .findByTripIdAndTravelerNumber(tripId, travelerNumber)
                                 .map(existingRegistration -> {
+                                        if (!existingRegistration.isActive()
+                                                        && (updatedRegistration.isBringingGuest()
+                                                                        || updatedRegistration.getGuest() != null)) {
+
+                                                throw new IllegalArgumentException(
+                                                                "Cannot add a guest to an inactive registration. "
+                                                                                + "Reactivate the traveler first.");
+                                        }
                                         if (!Objects.equals(
                                                         activitySelectionKeys(existingRegistration.getActivities()),
                                                         activitySelectionKeys(updatedRegistration.getActivities()))) {
