@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, test } from "vitest";
 import RegistrationCard from "../../components/RegistrationCard";
 
-const renderRegistrationCard = (bringingGuest = true) => {
+const renderRegistrationCard = (bringingGuest = true, isActive = undefined) => {
   return render(
     <MemoryRouter>
       <RegistrationCard
@@ -13,11 +13,52 @@ const renderRegistrationCard = (bringingGuest = true) => {
         name="John Smith"
         email="john@example.com"
         bringingGuest={bringingGuest}
+        isActive={isActive}
       />
     </MemoryRouter>,
   );
 };
 describe("RegistrationCard", () => {
+  test("displays deactivated status alongside the traveler number", () => {
+    renderRegistrationCard(false, false);
+
+    const heading = screen.getByRole("heading", {
+      name: /Traveler #101.*Deactivated/i,
+    });
+
+    expect(heading).toBeInTheDocument();
+
+    expect(screen.getByText("Deactivated")).toBeInTheDocument();
+  });
+
+  test("applies inactive styling to a deactivated registration", () => {
+    renderRegistrationCard(false, false);
+
+    expect(screen.getByRole("button")).toHaveClass(
+      "registration-card",
+      "registration-card-inactive",
+    );
+  });
+
+  test("does not apply inactive styling to an active registration", () => {
+    renderRegistrationCard(false, true);
+
+    expect(screen.queryByText("Deactivated")).not.toBeInTheDocument();
+
+    expect(screen.getByRole("button")).not.toHaveClass(
+      "registration-card-inactive",
+    );
+  });
+
+  test("treats a legacy registration as active", () => {
+    renderRegistrationCard();
+
+    expect(screen.queryByText("Deactivated")).not.toBeInTheDocument();
+
+    expect(screen.getByRole("button")).not.toHaveClass(
+      "registration-card-inactive",
+    );
+  });
   test("displays the traveler information", () => {
     renderRegistrationCard();
 

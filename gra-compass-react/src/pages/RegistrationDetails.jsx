@@ -9,7 +9,11 @@ import {
   reserveTravelerActivity,
   cancelTravelerActivity,
   switchTravelerActivitySession,
+  deactivateTraveler,
+  reactivateTraveler,
 } from "../store/registrationsSlice";
+import { fetchTrips } from "../store/tripsSlice";
+import RegistrationActivationPanel from "../components/RegistrationActivationPanel";
 import { formatDate } from "../utils/dateUtils";
 
 const RegistrationDetails = () => {
@@ -75,6 +79,9 @@ const RegistrationDetails = () => {
   const [isEditingSelections, setIsEditingSelections] = useState(false);
   const [editSelections, setEditSelections] = useState([]);
   const [isSavingSelections, setIsSavingSelections] = useState(false);
+  const [isUpdatingActivation, setIsUpdatingActivation] = useState(false);
+
+  const [activationError, setActivationError] = useState(null);
 
   const registration = tripRegistrations.find(
     (registration) => registration.travelerNumber === Number(id),
@@ -94,6 +101,42 @@ const RegistrationDetails = () => {
 
   const hasGuest = registration?.bringingGuest ?? false;
   const guestInfo = registration?.guest ?? null;
+
+  const handleActivationChange = async (activate) => {
+    if (isUpdatingActivation) {
+      return;
+    }
+
+    setIsUpdatingActivation(true);
+    setActivationError(null);
+
+    try {
+      const activationAction = activate
+        ? reactivateTraveler
+        : deactivateTraveler;
+
+      await dispatch(
+        activationAction({
+          tripId,
+          travelerNumber: registration.travelerNumber,
+        }),
+      ).unwrap();
+
+      try {
+        await dispatch(fetchTrips()).unwrap();
+      } catch {
+        setActivationError(
+          "Registration status updated, but trip totals could not be refreshed.",
+        );
+      }
+    } catch (error) {
+      setActivationError(
+        error.message || "Failed to update registration status.",
+      );
+    } finally {
+      setIsUpdatingActivation(false);
+    }
+  };
 
   const handleSavePersonalInfo = async () => {
     const updatedRegistration = {
@@ -1238,6 +1281,14 @@ const RegistrationDetails = () => {
             <p>No trip selections.</p>
           )}
         </section>
+
+        <RegistrationActivationPanel
+          registration={registration}
+          onDeactivate={() => handleActivationChange(false)}
+          onReactivate={() => handleActivationChange(true)}
+          isSubmitting={isUpdatingActivation}
+          error={activationError}
+        />
       </div>
     </main>
   );

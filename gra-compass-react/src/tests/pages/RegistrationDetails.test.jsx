@@ -7,6 +7,7 @@ import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import registrationsReducer from "../../store/registrationsSlice";
 import activitiesReducer from "../../store/activitiesSlice";
+import tripsReducer from "../../store/tripsSlice";
 
 const registration = {
   travelerNumber: 1047,
@@ -125,7 +126,28 @@ const activities = [
     ],
   },
 ];
+const eligibleRegistration = {
+  ...registration,
+  isActive: true,
+  bringingGuest: false,
+  guest: null,
+  activities: [],
+};
 
+const inactiveRegistration = {
+  ...eligibleRegistration,
+  isActive: false,
+};
+
+const getActivationToggle = () =>
+  screen.getByRole("switch", {
+    name: "Active Traveler",
+  });
+
+const registrationApiUrl =
+  "http://localhost:8080/api/trips/1/registrations/1047";
+
+const tripsApiUrl = "http://localhost:8080/api/trips";
 const registrationsByTrip = {
   1: [registration],
 };
@@ -138,6 +160,7 @@ const renderRegistrationDetails = (
     reducer: {
       registrations: registrationsReducer,
       activities: activitiesReducer,
+      trips: tripsReducer,
     },
     preloadedState: {
       registrations: {
@@ -149,6 +172,11 @@ const renderRegistrationDetails = (
         byTrip: {
           1: testActivities,
         },
+        status: "idle",
+        error: null,
+      },
+      trips: {
+        items: [],
         status: "idle",
         error: null,
       },
@@ -192,6 +220,259 @@ const renderRegistrationDetails = (
   return store;
 };
 describe("RegistrationDetails", () => {
+  describe("registration activation", () => {
+    test("renders the activation panel immediately after trip selections", () => {
+      renderRegistrationDetails();
+
+      const tripSelectionsPanel = screen
+        .getByRole("heading", { name: "Trip Selections" })
+        .closest("section");
+
+      const activationPanel = screen
+        .getByRole("heading", { name: "Registration Status" })
+        .closest("section");
+
+      expect(tripSelectionsPanel.nextElementSibling).toBe(activationPanel);
+
+      expect(getActivationToggle()).toHaveAttribute("aria-checked", "true");
+    });
+
+    test("deactivates a traveler and refreshes trip totals", async () => {
+      const user = userEvent.setup();
+
+      const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+      try {
+        const store = renderRegistrationDetails({
+          1: [eligibleRegistration],
+        });
+
+        globalThis.fetch
+          .mockResolvedValueOnce({
+            ok: true,
+            json: async () => inactiveRegistration,
+          })
+          .mockResolvedValueOnce({
+            ok: true,
+            json: async () => [],
+          });
+
+        await user.click(getActivationToggle());
+
+        await waitFor(() => {
+          expect(getActivationToggle()).toHaveAttribute(
+            "aria-checked",
+            "false",
+          );
+
+          expect(store.getState().registrations.byTrip[1][0]).toEqual(
+            inactiveRegistration,
+          );
+
+          expect(globalThis.fetch).toHaveBeenCalledWith(tripsApiUrl);
+
+          expect(store.getState().trips.status).toBe("succeeded");
+        });
+
+        expect(globalThis.fetch).toHaveBeenCalledWith(
+          `${registrationApiUrl}/deactivate`,
+          { method: "PUT" },
+        );
+
+        expect(confirmSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        confirmSpy.mockRestore();
+      }
+    });
+
+    test("reactivates a traveler and refreshes trip totals", async () => {
+      const user = userEvent.setup();
+
+      const store = renderRegistrationDetails({
+        1: [inactiveRegistration],
+      });
+
+      globalThis.fetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => eligibleRegistration,
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => [],
+        });
+
+      await user.click(getActivationToggle());
+
+      await waitFor(() => {
+        expect(getActivationToggle()).toHaveAttribute("aria-checked", "true");
+
+        expect(store.getState().registrations.byTrip[1][0]).toEqual(
+          eligibleRegistration,
+        );
+
+        expect(globalThis.fetch).toHaveBeenCalledWith(tripsApiUrl);
+
+        expect(store.getState().trips.status).toBe("succeeded");
+      });
+
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        `${registrationApiUrl}/reactivate`,
+        { method: "PUT" },
+      );
+    });
+
+    test("does not submit deactivation when confirmation is cancelled", async () => {
+      const user = userEvent.setup();
+
+      const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+
+      try {
+        const store = renderRegistrationDetails({
+          1: [eligibleRegistration],
+        });
+
+        await user.click(getActivationToggle());
+
+        expect(confirmSpy).toHaveBeenCalledTimes(1);
+
+        expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+
+        expect(store.getState().registrations.byTrip[1][0]).toEqual(
+          eligibleRegistration,
+        );
+      } finally {
+        confirmSpy.mockRestore();
+      }
+    });
+
+    test("displays a deactivation error without changing status", async () => {
+      const user = userEvent.setup();
+
+      const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+      try {
+        const store = renderRegistrationDetails({
+          1: [eligibleRegistration],
+        });
+
+        const message = "Registration changed concurrently. Please retry.";
+
+        globalThis.fetch.mockResolvedValueOnce({
+          ok: false,
+          status: 409,
+          json: async () => ({ message }),
+        });
+
+        await user.click(getActivationToggle());
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(message);
+
+        expect(getActivationToggle()).toHaveAttribute("aria-checked", "true");
+
+        expect(getActivationToggle()).toBeEnabled();
+
+        expect(store.getState().registrations.byTrip[1][0]).toEqual(
+          eligibleRegistration,
+        );
+
+        expect(globalThis.fetch).not.toHaveBeenCalledWith(tripsApiUrl);
+      } finally {
+        confirmSpy.mockRestore();
+      }
+    });
+
+    test("preserves successful deactivation when trip refresh fails", async () => {
+      const user = userEvent.setup();
+
+      const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+      try {
+        const store = renderRegistrationDetails({
+          1: [eligibleRegistration],
+        });
+
+        globalThis.fetch
+          .mockResolvedValueOnce({
+            ok: true,
+            json: async () => inactiveRegistration,
+          })
+          .mockResolvedValueOnce({
+            ok: false,
+            status: 500,
+          });
+
+        await user.click(getActivationToggle());
+
+        await waitFor(() => {
+          expect(store.getState().trips.status).toBe("failed");
+
+          expect(getActivationToggle()).toBeEnabled();
+
+          expect(getActivationToggle()).toHaveAttribute(
+            "aria-checked",
+            "false",
+          );
+        });
+
+        expect(store.getState().registrations.byTrip[1][0]).toEqual(
+          inactiveRegistration,
+        );
+
+        expect(screen.getByRole("alert")).toHaveTextContent(
+          "Registration status updated, but trip totals could not be refreshed.",
+        );
+      } finally {
+        confirmSpy.mockRestore();
+      }
+    });
+
+    test("prevents duplicate activation requests while submitting", async () => {
+      const user = userEvent.setup();
+
+      renderRegistrationDetails({
+        1: [inactiveRegistration],
+      });
+
+      let resolveActivation;
+
+      const pendingActivation = new Promise((resolve) => {
+        resolveActivation = resolve;
+      });
+
+      globalThis.fetch
+        .mockReturnValueOnce(pendingActivation)
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => [],
+        });
+
+      await user.click(getActivationToggle());
+
+      expect(getActivationToggle()).toBeDisabled();
+
+      expect(getActivationToggle()).toHaveAttribute("aria-checked", "false");
+
+      await user.click(getActivationToggle());
+
+      const mutationCalls = globalThis.fetch.mock.calls.filter(
+        ([, options]) => options?.method === "PUT",
+      );
+
+      expect(mutationCalls).toHaveLength(1);
+
+      resolveActivation({
+        ok: true,
+        json: async () => eligibleRegistration,
+      });
+
+      await waitFor(() => {
+        expect(getActivationToggle()).toBeEnabled();
+
+        expect(getActivationToggle()).toHaveAttribute("aria-checked", "true");
+      });
+    });
+  });
   test("provides a sex dropdown and saves the selected sex and date of birth", async () => {
     const user = userEvent.setup();
     const store = renderRegistrationDetails();
@@ -634,6 +915,29 @@ describe("RegistrationDetails", () => {
       bringingGuest: false,
       guest: null,
     };
+
+    const eligibleRegistration = {
+      ...registration,
+      isActive: true,
+      bringingGuest: false,
+      guest: null,
+      activities: [],
+    };
+
+    const inactiveRegistration = {
+      ...eligibleRegistration,
+      isActive: false,
+    };
+
+    const getActivationToggle = () =>
+      screen.getByRole("switch", {
+        name: "Active Traveler",
+      });
+
+    const registrationApiUrl =
+      "http://localhost:8080/api/trips/1/registrations/1047";
+
+    const tripsApiUrl = "http://localhost:8080/api/trips";
 
     const testRegistrationsByTrip = {
       1: [registrationWithoutGuest],

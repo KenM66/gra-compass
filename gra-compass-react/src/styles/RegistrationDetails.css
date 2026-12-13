@@ -360,3 +360,33 @@
   outline: 2px solid #2f7d32;
   outline-offset: 1px;
 }
+.guest-toggle:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.registration-status-description {
+  color: #666;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.registration-status-warning {
+  color: #856404;
+  background-color: #fff8e1;
+  border: 1px solid #ead9a0;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.registration-status-error {
+  color: #b42318;
+  background-color: #fff1f0;
+  border: 1px solid #f0b8b3;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}

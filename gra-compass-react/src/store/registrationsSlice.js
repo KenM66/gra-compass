@@ -43,6 +43,48 @@ export const updateRegistration = createAsyncThunk(
   },
 );
 
+const changeTravelerActivation = async (
+  { tripId, travelerNumber },
+  operation,
+) => {
+  const response = await fetch(
+    `http://localhost:8080/api/trips/${tripId}/registrations/${travelerNumber}/${operation}`,
+    {
+      method: "PUT",
+    },
+  );
+
+  if (!response.ok) {
+    let errorBody;
+
+    try {
+      errorBody = await response.json();
+    } catch {
+      errorBody = null;
+    }
+
+    throw new Error(
+      errorBody?.message ||
+        `Failed to ${operation} traveler (${response.status})`,
+    );
+  }
+
+  return {
+    tripId,
+    registration: await response.json(),
+  };
+};
+
+export const deactivateTraveler = createAsyncThunk(
+  "registrations/deactivateTraveler",
+  async (args) => changeTravelerActivation(args, "deactivate"),
+);
+
+export const reactivateTraveler = createAsyncThunk(
+  "registrations/reactivateTraveler",
+  async (args) => changeTravelerActivation(args, "reactivate"),
+);
+
 export const reserveGuestActivity = createAsyncThunk(
   "registrations/reserveGuestActivity",
   async ({ tripId, travelerNumber, activityId, sessionId }) => {
@@ -223,7 +265,9 @@ const registrationsSlice = createSlice({
           reserveTravelerActivity.fulfilled.match(action) ||
           cancelTravelerActivity.fulfilled.match(action) ||
           switchTravelerActivitySession.fulfilled.match(action) ||
-          switchGuestActivitySession.fulfilled.match(action),
+          switchGuestActivitySession.fulfilled.match(action) ||
+          deactivateTraveler.fulfilled.match(action) ||
+          reactivateTraveler.fulfilled.match(action),
         (state, action) => {
           const { tripId, registration } = action.payload;
           const registrations = state.byTrip[tripId];

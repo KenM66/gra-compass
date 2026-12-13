@@ -7,8 +7,10 @@ const RegistrationCard = ({
   name,
   email,
   bringingGuest,
+  isActive = true,
 }) => {
   const navigate = useNavigate();
+  const isInactive = isActive === false;
 
   const handleClick = () => {
     navigate(`/trips/${tripId}/registrations/${travelerNumber}`);
@@ -22,13 +24,18 @@ const RegistrationCard = ({
 
   return (
     <div
-      className="registration-card"
+      className={`registration-card${isInactive ? " registration-card-inactive" : ""}`}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       role="button"
       tabIndex={0}
     >
-      <h3>Traveler #{travelerNumber}</h3>
+      <h3>
+        Traveler #{travelerNumber}
+        {isInactive && (
+          <span className="registration-deactivated-label">Deactivated</span>
+        )}
+      </h3>
 
       <p className="traveler-name">{name}</p>
       <p className="traveler-email">{email}</p>
