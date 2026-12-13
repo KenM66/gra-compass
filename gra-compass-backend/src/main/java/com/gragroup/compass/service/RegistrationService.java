@@ -3,6 +3,7 @@ package com.gragroup.compass.service;
 import com.gragroup.compass.model.Registration;
 import com.gragroup.compass.repository.RegistrationRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -49,6 +50,7 @@ public class RegistrationService {
                                 travelerNumber);
         }
 
+        @Transactional
         public Optional<Registration> updateRegistration(
                         String tripId,
                         int travelerNumber,

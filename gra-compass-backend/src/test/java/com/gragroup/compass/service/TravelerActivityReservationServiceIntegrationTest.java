@@ -44,6 +44,9 @@ class TravelerActivityReservationServiceIntegrationTest {
         @Autowired
         private TravelerActivityReservationRetryService retryService;
 
+        @Autowired
+        private RegistrationActivationService activationService;
+
         private final String testRegistrationId = UUID.randomUUID().toString();
 
         private final int testTravelerNumber = 2_000_000 + java.util.concurrent.ThreadLocalRandom.current()
@@ -1006,6 +1009,85 @@ class TravelerActivityReservationServiceIntegrationTest {
                 assertTrue(persisted.getActivities().isEmpty());
 
                 assertEquals(0, getReservedCount(TEST_SESSION_ID));
+        }
+
+        @Test
+        void shouldPreventConcurrentReservationAndDeactivation()
+                        throws Exception {
+
+                ExecutorService executor = Executors.newFixedThreadPool(2);
+                CountDownLatch ready = new CountDownLatch(2);
+                CountDownLatch start = new CountDownLatch(1);
+
+                try {
+                        Future<Boolean> deactivation = executor.submit(() -> {
+                                ready.countDown();
+                                start.await();
+
+                                try {
+                                        activationService.deactivateTraveler(
+                                                        TEST_TRIP_ID,
+                                                        testTravelerNumber);
+
+                                        return true;
+                                } catch (IllegalStateException exception) {
+                                        return false;
+                                }
+                        });
+
+                        Future<Boolean> reservation = executor.submit(() -> {
+                                ready.countDown();
+                                start.await();
+
+                                try {
+                                        retryService.reserveTravelerActivity(
+                                                        TEST_TRIP_ID,
+                                                        testTravelerNumber,
+                                                        TEST_ACTIVITY_ID,
+                                                        TEST_SESSION_ID);
+
+                                        return true;
+                                } catch (IllegalStateException exception) {
+                                        return false;
+                                }
+                        });
+
+                        assertTrue(ready.await(10, TimeUnit.SECONDS));
+
+                        start.countDown();
+
+                        boolean deactivated = deactivation.get(10, TimeUnit.SECONDS);
+
+                        boolean reserved = reservation.get(10, TimeUnit.SECONDS);
+
+                        assertNotEquals(deactivated, reserved);
+
+                        Registration persisted = mongoTemplate.findById(
+                                        testRegistrationId,
+                                        Registration.class);
+
+                        assertNotNull(persisted);
+
+                        if (deactivated) {
+                                assertFalse(persisted.isActive());
+
+                                assertTrue(persisted.getActivities() == null
+                                                || persisted.getActivities().isEmpty());
+
+                                assertEquals(0, getReservedCount());
+                        } else {
+                                assertTrue(persisted.isActive());
+                                assertNotNull(persisted.getActivities());
+                                assertEquals(1, persisted.getActivities().size());
+                                assertEquals(1, getReservedCount());
+                        }
+
+                } finally {
+                        start.countDown();
+                        executor.shutdownNow();
+                        assertTrue(executor.awaitTermination(
+                                        10, TimeUnit.SECONDS));
+                }
         }
 
 }
