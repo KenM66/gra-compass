@@ -47,6 +47,9 @@ public class TravelerActivityReservationService {
                 Registration registration = registrationRepository
                                 .findByTripIdAndTravelerNumber(tripId, travelerNumber)
                                 .orElseThrow(() -> new NoSuchElementException("Registration not found"));
+                if (!registration.isActive()) {
+                        throw new IllegalStateException("Registration is inactive");
+                }
 
                 Activity activity = activityRepository.findById(activityId)
                                 .orElseThrow(() -> new NoSuchElementException("Activity not found"));
@@ -99,6 +102,7 @@ public class TravelerActivityReservationService {
 
                 Query query = new Query(
                                 Criteria.where("_id").is(registration.getId())
+                                                .and("isActive").ne(false)
                                                 .and("activities").not().elemMatch(
                                                                 Criteria.where("activityId").is(activityId)
                                                                                 .and("sessionId").is(sessionId)));
