@@ -10,6 +10,10 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import org.springframework.http.HttpStatus;
 import com.gragroup.compass.service.TravelerActivityReservationRetryService;
+import com.gragroup.compass.service.RegistrationActivationService;
+import org.springframework.dao.DataAccessException;
+import com.mongodb.MongoException;
+import java.util.Map;
 
 @CrossOrigin(origins = "http://localhost:5173")
 @RestController
@@ -19,15 +23,18 @@ public class RegistrationController {
     private final RegistrationService registrationService;
     private final GuestActivityReservationRetryService guestActivityReservationRetryService;
     private final TravelerActivityReservationRetryService travelerActivityReservationRetryService;
+    private final RegistrationActivationService registrationActivationService;
 
     public RegistrationController(
             RegistrationService registrationService,
             GuestActivityReservationRetryService guestActivityReservationRetryService,
-            TravelerActivityReservationRetryService travelerActivityReservationRetryService) {
+            TravelerActivityReservationRetryService travelerActivityReservationRetryService,
+            RegistrationActivationService registrationActivationService) {
 
         this.registrationService = registrationService;
         this.guestActivityReservationRetryService = guestActivityReservationRetryService;
         this.travelerActivityReservationRetryService = travelerActivityReservationRetryService;
+        this.registrationActivationService = registrationActivationService;
     }
 
     @GetMapping
@@ -62,6 +69,42 @@ public class RegistrationController {
 
         } catch (IllegalArgumentException exception) {
             return ResponseEntity.badRequest().build();
+        }
+    }
+
+    @PutMapping("/{travelerNumber}/deactivate")
+    public ResponseEntity<?> deactivateTraveler(
+            @PathVariable String tripId,
+            @PathVariable int travelerNumber) {
+
+        try {
+            Registration registration = registrationActivationService.deactivateTraveler(
+                    tripId, travelerNumber);
+
+            return ResponseEntity.ok(registration);
+
+        } catch (NoSuchElementException exception) {
+            return ResponseEntity.notFound().build();
+
+        } catch (IllegalStateException exception) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("message", exception.getMessage()));
+        }
+    }
+
+    @PutMapping("/{travelerNumber}/reactivate")
+    public ResponseEntity<?> reactivateTraveler(
+            @PathVariable String tripId,
+            @PathVariable int travelerNumber) {
+
+        try {
+            Registration registration = registrationActivationService.reactivateTraveler(
+                    tripId, travelerNumber);
+
+            return ResponseEntity.ok(registration);
+
+        } catch (NoSuchElementException exception) {
+            return ResponseEntity.notFound().build();
         }
     }
 
@@ -219,6 +262,28 @@ public class RegistrationController {
         } catch (IllegalStateException exception) {
             return ResponseEntity.status(HttpStatus.CONFLICT).build();
         }
+    }
+
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<Map<String, String>> handleDataAccessException(
+            DataAccessException exception) {
+
+        Throwable cause = exception;
+
+        while (cause != null) {
+            if (cause instanceof MongoException mongoException
+                    && mongoException.getCode() == 112) {
+
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(Map.of(
+                                "message",
+                                "Registration changed concurrently. Please retry."));
+            }
+
+            cause = cause.getCause();
+        }
+
+        throw exception;
     }
 
 }
