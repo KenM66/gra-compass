@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import logo from "../assets/the_gra_group_logo.jpg";
 import "../styles/Navbar.css";
 
 const Navbar = ({ setIsAuthenticated }) => {
@@ -10,7 +11,8 @@ const Navbar = ({ setIsAuthenticated }) => {
   return (
     <nav className="navbar">
       <Link to="/" className="navbar-brand">
-        GRA Compass
+        <img src={logo} alt="The GRA Group" className="navbar-logo" />
+        <span>GRA Compass</span>
       </Link>
 
       <div className="navbar-links">

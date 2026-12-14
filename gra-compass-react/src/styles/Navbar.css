@@ -13,6 +13,9 @@
   font-weight: bold;
   color: #2f7d32;
   text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .navbar-links {
@@ -42,4 +45,9 @@
 
 .navbar-links button:hover {
   color: #2f7d32;
+}
+.navbar-logo {
+  height: 35px;
+  width: auto;
+  object-fit: contain;
 }
