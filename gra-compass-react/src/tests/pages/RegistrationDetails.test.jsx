@@ -221,6 +221,104 @@ const renderRegistrationDetails = (
 };
 describe("RegistrationDetails", () => {
   describe("registration activation", () => {
+    test("disables adding a guest to an inactive registration", async () => {
+      const user = userEvent.setup();
+
+      renderRegistrationDetails({
+        1: [inactiveRegistration],
+      });
+
+      const guestToggle = screen.getByRole("button", {
+        name: "No",
+      });
+
+      expect(guestToggle).toBeDisabled();
+
+      await user.click(guestToggle);
+
+      expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+    });
+
+    test("allows adding a guest to an active registration", () => {
+      renderRegistrationDetails({
+        1: [eligibleRegistration],
+      });
+
+      expect(screen.getByRole("button", { name: "No" })).toBeEnabled();
+    });
+
+    test("disables editing trip selections for an inactive traveler without reservations", () => {
+      renderRegistrationDetails({
+        1: [inactiveRegistration],
+      });
+
+      const editButtons = screen.getAllByRole("button", {
+        name: "Edit",
+      });
+
+      expect(editButtons[5]).toBeDisabled();
+    });
+
+    test("allows editing trip selections for an active traveler", () => {
+      renderRegistrationDetails({
+        1: [eligibleRegistration],
+      });
+
+      expect(screen.getAllByRole("button", { name: "Edit" })[5]).toBeEnabled();
+    });
+
+    test("allows inactive travelers to edit ordinary registration information", () => {
+      renderRegistrationDetails({
+        1: [inactiveRegistration],
+      });
+
+      const editButtons = screen.getAllByRole("button", {
+        name: "Edit",
+      });
+
+      editButtons.slice(0, 5).forEach((button) => {
+        expect(button).toBeEnabled();
+      });
+    });
+
+    test("allows cancellation but not new reservations for an inactive traveler with existing selections", async () => {
+      const user = userEvent.setup();
+
+      renderRegistrationDetails({
+        1: [
+          {
+            ...inactiveRegistration,
+            activities: registration.activities,
+          },
+        ],
+      });
+
+      const editButton = screen.getAllByRole("button", {
+        name: "Edit",
+      })[5];
+
+      expect(editButton).toBeEnabled();
+
+      await user.click(editButton);
+
+      const checkboxes = screen.getAllByRole("checkbox");
+
+      expect(checkboxes).toHaveLength(5);
+
+      checkboxes.forEach((checkbox) => {
+        if (checkbox.checked) {
+          expect(checkbox).toBeEnabled();
+        } else {
+          expect(checkbox).toBeDisabled();
+        }
+      });
+
+      const reservedCheckbox = checkboxes.find((checkbox) => checkbox.checked);
+
+      await user.click(reservedCheckbox);
+
+      expect(reservedCheckbox).not.toBeChecked();
+    });
     test("renders the activation panel immediately after trip selections", () => {
       renderRegistrationDetails();
 
@@ -915,29 +1013,6 @@ describe("RegistrationDetails", () => {
       bringingGuest: false,
       guest: null,
     };
-
-    const eligibleRegistration = {
-      ...registration,
-      isActive: true,
-      bringingGuest: false,
-      guest: null,
-      activities: [],
-    };
-
-    const inactiveRegistration = {
-      ...eligibleRegistration,
-      isActive: false,
-    };
-
-    const getActivationToggle = () =>
-      screen.getByRole("switch", {
-        name: "Active Traveler",
-      });
-
-    const registrationApiUrl =
-      "http://localhost:8080/api/trips/1/registrations/1047";
-
-    const tripsApiUrl = "http://localhost:8080/api/trips";
 
     const testRegistrationsByTrip = {
       1: [registrationWithoutGuest],

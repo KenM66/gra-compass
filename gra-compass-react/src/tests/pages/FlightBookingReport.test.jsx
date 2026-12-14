@@ -508,4 +508,46 @@ describe("FlightBookingReport", () => {
       expect(guestCells[issueDateIndex + 1]).toHaveTextContent("2031-05-18");
     },
   );
+
+  test("excludes inactive travelers from flight booking", () => {
+    renderFlightBookingReport({
+      registrationsByTrip: {
+        1: [
+          {
+            travelerNumber: "1001",
+            firstName: "Alex",
+            lastName: "Traveler",
+            isActive: true,
+            airport: "CLE",
+          },
+          {
+            travelerNumber: "1002",
+            firstName: "Inactive",
+            lastName: "Traveler",
+            isActive: false,
+            airport: "ORD",
+          },
+          {
+            travelerNumber: "1003",
+            firstName: "Legacy",
+            lastName: "Traveler",
+            airport: "MCO",
+          },
+        ],
+      },
+    });
+
+    expect(screen.getByRole("cell", { name: "Alex" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Legacy" })).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole("cell", { name: "Inactive" }),
+    ).not.toBeInTheDocument();
+
+    expect(screen.queryByRole("cell", { name: "ORD" })).not.toBeInTheDocument();
+
+    expect(
+      screen.getByText("2 travelers requiring flight booking"),
+    ).toBeInTheDocument();
+  });
 });

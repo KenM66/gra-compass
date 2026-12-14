@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { fetchRegistrationsByTrip } from "../store/registrationsSlice";
 import { fetchActivities } from "../store/activitiesSlice";
+import { selectActiveRegistrationsByTrip } from "../store/registrationSelectors";
 
 import "../styles/ActivitySessionReport.css";
 
@@ -20,8 +21,8 @@ const ActivitySessionReport = () => {
     state.trips.items.find((trip) => trip.id === tripId),
   );
 
-  const tripRegistrations = useSelector(
-    (state) => state.registrations.byTrip[tripId] || [],
+  const tripRegistrations = useSelector((state) =>
+    selectActiveRegistrationsByTrip(state, tripId),
   );
 
   const tripActivities = useSelector(

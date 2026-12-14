@@ -402,4 +402,38 @@ describe("ActivitySessionReport", () => {
 
     printSpy.mockRestore();
   });
+  test("excludes inactive travelers from session attendees", () => {
+    renderActivitySessionReport({
+      initialEntry: "/reports/activity-sessions?tripId=1&sessionIds=5:501",
+      registrationsByTrip: {
+        1: [
+          {
+            travelerNumber: "1001",
+            firstName: "Alex",
+            lastName: "Traveler",
+            isActive: true,
+            activities: [{ sessionId: 501 }],
+          },
+          {
+            travelerNumber: "1002",
+            firstName: "Inactive",
+            lastName: "Traveler",
+            isActive: false,
+            activities: [{ sessionId: 501 }],
+          },
+          {
+            travelerNumber: "1003",
+            firstName: "Legacy",
+            lastName: "Traveler",
+            activities: [{ sessionId: 501 }],
+          },
+        ],
+      },
+    });
+
+    expect(screen.getByText("Alex Traveler")).toBeInTheDocument();
+    expect(screen.getByText("Legacy Traveler")).toBeInTheDocument();
+    expect(screen.queryByText("Inactive Traveler")).not.toBeInTheDocument();
+    expect(screen.getByText(/2 attendees/)).toBeInTheDocument();
+  });
 });

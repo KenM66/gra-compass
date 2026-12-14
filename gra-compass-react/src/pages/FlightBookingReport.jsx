@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { fetchRegistrationsByTrip } from "../store/registrationsSlice";
 import "../styles/FlightBookingReport.css";
+import { selectActiveRegistrationsByTrip } from "../store/registrationSelectors";
 
 const FlightBookingReport = () => {
   const navigate = useNavigate();
@@ -15,8 +16,8 @@ const FlightBookingReport = () => {
     state.trips.items.find((trip) => trip.id === tripId),
   );
 
-  const registrations = useSelector(
-    (state) => state.registrations.byTrip[tripId] || [],
+  const registrations = useSelector((state) =>
+    selectActiveRegistrationsByTrip(state, tripId),
   );
 
   useEffect(() => {

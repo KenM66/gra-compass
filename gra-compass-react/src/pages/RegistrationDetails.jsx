@@ -101,6 +101,8 @@ const RegistrationDetails = () => {
 
   const hasGuest = registration?.bringingGuest ?? false;
   const guestInfo = registration?.guest ?? null;
+  const isInactive = registration.isActive === false;
+  const hasActivityReservations = (registration.activities ?? []).length > 0;
 
   const handleActivationChange = async (activate) => {
     if (isUpdatingActivation) {
@@ -686,6 +688,7 @@ const RegistrationDetails = () => {
             <button
               type="button"
               className={`guest-toggle ${hasGuest ? "yes" : "no"}`}
+              disabled={isUpdatingActivation || (isInactive && !hasGuest)}
               onClick={async () => {
                 if (hasGuest) {
                   const confirmed = window.confirm(
@@ -1118,7 +1121,11 @@ const RegistrationDetails = () => {
 
             {!isEditingSelections && (
               <button
-                disabled={isSavingSelections}
+                disabled={
+                  isSavingSelections ||
+                  isUpdatingActivation ||
+                  (isInactive && !hasActivityReservations)
+                }
                 type="button"
                 onClick={() => {
                   setEditSelections(registration.activities ?? []);
@@ -1166,6 +1173,8 @@ const RegistrationDetails = () => {
                               checked={isSelected}
                               disabled={
                                 isSavingSelections ||
+                                isUpdatingActivation ||
+                                (isInactive && !isOriginallyReserved) ||
                                 (!isOriginallyReserved &&
                                   !isSelected &&
                                   (!session.active || isFull))

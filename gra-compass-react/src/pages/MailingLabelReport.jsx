@@ -2,16 +2,15 @@ import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
 import { fetchRegistrationsByTrip } from "../store/registrationsSlice";
-
-const EMPTY_REGISTRATIONS = [];
+import { selectActiveRegistrationsByTrip } from "../store/registrationSelectors";
 
 const MailingLabelReport = () => {
   const [searchParams] = useSearchParams();
   const dispatch = useDispatch();
   const tripId = searchParams.get("tripId");
 
-  const tripRegistrations = useSelector(
-    (state) => state.registrations.byTrip[tripId] ?? EMPTY_REGISTRATIONS,
+  const tripRegistrations = useSelector((state) =>
+    selectActiveRegistrationsByTrip(state, tripId),
   );
 
   const status = useSelector((state) => state.registrations.status);

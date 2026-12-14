@@ -247,6 +247,23 @@ describe("ExcursionListReport", () => {
   });
 
   it("downloads the excursion list as CSV", async () => {
+    mockApi({
+      registrationData: [
+        {
+          ...registrations[0],
+          isActive: true,
+        },
+        registrations[1],
+        {
+          travelerNumber: 9999,
+          firstName: "Inactive",
+          lastName: "ExcludedTraveler",
+          isActive: false,
+          bringingGuest: false,
+          activities: [],
+        },
+      ],
+    });
     const createObjectURL = vi.fn(() => "blob:test-url");
 
     const revokeObjectURL = vi.fn();
@@ -299,6 +316,8 @@ describe("ExcursionListReport", () => {
     );
 
     expect(csvContent).not.toContain("Welcome Dinner");
+    expect(csvContent).toContain('"Amanda","Reynolds"');
+    expect(csvContent).not.toContain("ExcludedTraveler");
   });
 
   it("prints the excursion list", async () => {
@@ -636,5 +655,32 @@ describe("ExcursionListReport", () => {
     expect(
       screen.getByText("Island Jeep Tour, Catamaran & Snorkeling"),
     ).toBeInTheDocument();
+  });
+  it("excludes inactive travelers from excursion reporting", async () => {
+    mockApi({
+      registrationData: [
+        {
+          ...registrations[0],
+          isActive: true,
+        },
+        {
+          travelerNumber: 9999,
+          firstName: "Inactive",
+          lastName: "ExcludedTraveler",
+          bringingGuest: false,
+          isActive: false,
+          activities: [],
+        },
+        registrations[1],
+      ],
+    });
+
+    renderReport();
+
+    expect(await screen.findByText("Henderson")).toBeInTheDocument();
+
+    expect(screen.getByText("Reynolds")).toBeInTheDocument();
+
+    expect(screen.queryByText("ExcludedTraveler")).not.toBeInTheDocument();
   });
 });

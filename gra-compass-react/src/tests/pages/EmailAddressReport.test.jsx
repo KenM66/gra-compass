@@ -1,19 +1,9 @@
-
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
-import {
-  MemoryRouter,
-  useNavigate,
-} from "react-router-dom";
-import {
-  afterEach,
-  describe,
-  expect,
-  test,
-  vi,
-} from "vitest";
+import { MemoryRouter, useNavigate } from "react-router-dom";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import EmailAddressReport from "../../pages/EmailAddressReport";
 import registrationsReducer from "../../store/registrationsSlice";
 
@@ -28,9 +18,7 @@ const TripNavigation = () => {
   return (
     <button
       type="button"
-      onClick={() =>
-        navigate("/reports/email-addresses?tripId=2")
-      }
+      onClick={() => navigate("/reports/email-addresses?tripId=2")}
     >
       Switch Trip
     </button>
@@ -46,12 +34,10 @@ const renderEmailAddressReport = ({
 } = {}) => {
   const fetchMock = vi.fn(async (url) => {
     if (pending) {
-      return new Promise(() => { });
+      return new Promise(() => {});
     }
 
-    const match = String(url).match(
-      /\/api\/trips\/([^/]+)\/registrations$/,
-    );
+    const match = String(url).match(/\/api\/trips\/([^/]+)\/registrations$/);
 
     if (!match) {
       throw new Error(`Unexpected request: ${url}`);
@@ -60,8 +46,7 @@ const renderEmailAddressReport = ({
     return {
       ok: responseStatus >= 200 && responseStatus < 300,
       status: responseStatus,
-      json: async () =>
-        registrationsByTrip[match[1]] ?? [],
+      json: async () => registrationsByTrip[match[1]] ?? [],
     };
   });
 
@@ -127,18 +112,14 @@ describe("EmailAddressReport", () => {
     ).toBeInTheDocument();
 
     expect(
-      await screen.findByText(
-        "alex@example.com, taylor@example.com",
-      ),
+      await screen.findByText("alex@example.com, taylor@example.com"),
     ).toBeInTheDocument();
 
     expect(fetchMock).toHaveBeenCalledWith(
       "http://localhost:8080/api/trips/1/registrations",
     );
 
-    expect(
-      store.getState().registrations.byTrip["1"],
-    ).toEqual(registrations);
+    expect(store.getState().registrations.byTrip["1"]).toEqual(registrations);
 
     expect(getCopyButton()).toBeEnabled();
   });
@@ -160,9 +141,7 @@ describe("EmailAddressReport", () => {
     });
 
     expect(
-      await screen.findByText(
-        "alex@example.com, jamie@example.com",
-      ),
+      await screen.findByText("alex@example.com, jamie@example.com"),
     ).toBeInTheDocument();
   });
 
@@ -187,9 +166,7 @@ describe("EmailAddressReport", () => {
     });
 
     expect(
-      await screen.findByText(
-        "shared@example.com, taylor@example.com",
-      ),
+      await screen.findByText("shared@example.com, taylor@example.com"),
     ).toBeInTheDocument();
 
     expect(
@@ -215,13 +192,9 @@ describe("EmailAddressReport", () => {
       },
     });
 
-    expect(
-      await screen.findByText("alex@example.com"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("alex@example.com")).toBeInTheDocument();
 
-    expect(
-      screen.queryByText(/excluded@example.com/),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/excluded@example.com/)).not.toBeInTheDocument();
   });
 
   test("handles an accompanying guest without a guest record", async () => {
@@ -238,9 +211,7 @@ describe("EmailAddressReport", () => {
       },
     });
 
-    expect(
-      await screen.findByText("alex@example.com"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("alex@example.com")).toBeInTheDocument();
   });
 
   test("trims email addresses and excludes missing or blank values", async () => {
@@ -281,9 +252,7 @@ describe("EmailAddressReport", () => {
     });
 
     expect(
-      await screen.findByText(
-        "alex@example.com, jamie@example.com",
-      ),
+      await screen.findByText("alex@example.com, jamie@example.com"),
     ).toBeInTheDocument();
   });
 
@@ -331,9 +300,7 @@ describe("EmailAddressReport", () => {
       },
     });
 
-    expect(
-      await screen.findByText("jamie@example.com"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("jamie@example.com")).toBeInTheDocument();
 
     expect(getCopyButton()).toBeEnabled();
   });
@@ -350,15 +317,11 @@ describe("EmailAddressReport", () => {
       },
     });
 
-    expect(
-      screen.getByText("Loading email addresses..."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Loading email addresses...")).toBeInTheDocument();
 
     expect(getCopyButton()).toBeDisabled();
 
-    expect(
-      screen.queryByText("cached@example.com"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("cached@example.com")).not.toBeInTheDocument();
   });
 
   test("displays an error and disables copying when the server fails", async () => {
@@ -373,15 +336,13 @@ describe("EmailAddressReport", () => {
       },
     });
 
-    expect(
-      await screen.findByRole("alert"),
-    ).toHaveTextContent("Failed to load email addresses.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Failed to load email addresses.",
+    );
 
     expect(getCopyButton()).toBeDisabled();
 
-    expect(
-      screen.queryByText("cached@example.com"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("cached@example.com")).not.toBeInTheDocument();
   });
 
   test("displays an empty message when no registrations exist", async () => {
@@ -392,9 +353,7 @@ describe("EmailAddressReport", () => {
     });
 
     expect(
-      await screen.findByText(
-        "No email addresses found for this trip.",
-      ),
+      await screen.findByText("No email addresses found for this trip."),
     ).toBeInTheDocument();
 
     expect(getCopyButton()).toBeDisabled();
@@ -419,9 +378,7 @@ describe("EmailAddressReport", () => {
     });
 
     expect(
-      await screen.findByText(
-        "No email addresses found for this trip.",
-      ),
+      await screen.findByText("No email addresses found for this trip."),
     ).toBeInTheDocument();
 
     expect(getCopyButton()).toBeDisabled();
@@ -432,9 +389,7 @@ describe("EmailAddressReport", () => {
       initialEntry: "/reports/email-addresses",
     });
 
-    expect(
-      screen.getByText("No trip selected."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("No trip selected.")).toBeInTheDocument();
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(getCopyButton()).toBeDisabled();
@@ -458,13 +413,9 @@ describe("EmailAddressReport", () => {
       },
     });
 
-    expect(
-      await screen.findByText("updated@example.com"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("updated@example.com")).toBeInTheDocument();
 
-    expect(
-      screen.queryByText("old@example.com"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("old@example.com")).not.toBeInTheDocument();
   });
 
   test("copies the exact comma-separated list and displays confirmation", async () => {
@@ -488,9 +439,7 @@ describe("EmailAddressReport", () => {
       },
     });
 
-    await screen.findByText(
-      "alex@example.com, jamie@example.com",
-    );
+    await screen.findByText("alex@example.com, jamie@example.com");
 
     await user.click(getCopyButton());
 
@@ -500,16 +449,17 @@ describe("EmailAddressReport", () => {
       "alex@example.com, jamie@example.com",
     );
 
-    expect(
-      await screen.findByRole("status"),
-    ).toHaveTextContent("Email addresses copied!");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Email addresses copied!",
+    );
   });
 
   test("displays feedback when clipboard access fails", async () => {
     const user = userEvent.setup();
 
-    vi.spyOn(navigator.clipboard, "writeText")
-      .mockRejectedValue(new Error("Permission denied"));
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(
+      new Error("Permission denied"),
+    );
 
     renderEmailAddressReport({
       registrationsByTrip: {
@@ -525,9 +475,9 @@ describe("EmailAddressReport", () => {
 
     await user.click(getCopyButton());
 
-    expect(
-      await screen.findByRole("status"),
-    ).toHaveTextContent("Unable to copy email addresses.");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Unable to copy email addresses.",
+    );
 
     expect(getCopyButton()).toBeEnabled();
   });
@@ -562,9 +512,9 @@ describe("EmailAddressReport", () => {
 
     await user.click(getCopyButton());
 
-    expect(
-      await screen.findByRole("status"),
-    ).toHaveTextContent("Email addresses copied!");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Email addresses copied!",
+    );
 
     await user.click(
       screen.getByRole("button", {
@@ -573,26 +523,18 @@ describe("EmailAddressReport", () => {
     );
 
     expect(
-      await screen.findByText(
-        "taylor@example.com, morgan@example.com",
-      ),
+      await screen.findByText("taylor@example.com, morgan@example.com"),
     ).toBeInTheDocument();
 
-    expect(
-      screen.queryByText("alex@example.com"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("alex@example.com")).not.toBeInTheDocument();
 
-    expect(
-      screen.queryByRole("status"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
 
     expect(fetchMock).toHaveBeenCalledWith(
       "http://localhost:8080/api/trips/2/registrations",
     );
 
-    expect(
-      store.getState().registrations.byTrip["1"],
-    ).toEqual([
+    expect(store.getState().registrations.byTrip["1"]).toEqual([
       {
         email: "alex@example.com",
       },
@@ -604,8 +546,46 @@ describe("EmailAddressReport", () => {
       "taylor@example.com, morgan@example.com",
     );
 
-    expect(
-      await screen.findByRole("status"),
-    ).toHaveTextContent("Email addresses copied!");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Email addresses copied!",
+    );
+  });
+  test("excludes inactive travelers from displayed and copied email addresses", async () => {
+    const user = userEvent.setup();
+
+    const writeText = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockResolvedValue(undefined);
+
+    renderEmailAddressReport({
+      registrationsByTrip: {
+        1: [
+          {
+            travelerNumber: "1001",
+            isActive: true,
+            email: "active@example.com",
+          },
+          {
+            travelerNumber: "1002",
+            isActive: false,
+            email: "inactive@example.com",
+          },
+          {
+            travelerNumber: "1003",
+            email: "legacy@example.com",
+          },
+        ],
+      },
+    });
+
+    const expectedAddresses = "active@example.com, legacy@example.com";
+
+    expect(await screen.findByText(expectedAddresses)).toBeInTheDocument();
+
+    expect(screen.queryByText(/inactive@example.com/)).not.toBeInTheDocument();
+
+    await user.click(getCopyButton());
+
+    expect(writeText).toHaveBeenCalledWith(expectedAddresses);
   });
 });

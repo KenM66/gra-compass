@@ -246,4 +246,34 @@ describe("RegistrationReport", () => {
 
     printSpy.mockRestore();
   });
+  test("excludes inactive travelers from the registration report and count", () => {
+    renderRegistrationReport({
+      registrationsByTrip: {
+        1: [
+          {
+            travelerNumber: "1001",
+            firstName: "Alex",
+            lastName: "Traveler",
+            isActive: true,
+          },
+          {
+            travelerNumber: "1002",
+            firstName: "Inactive",
+            lastName: "Traveler",
+            isActive: false,
+          },
+          {
+            travelerNumber: "1003",
+            firstName: "Legacy",
+            lastName: "Traveler",
+          },
+        ],
+      },
+    });
+
+    expect(screen.getByText("Alex Traveler")).toBeInTheDocument();
+    expect(screen.getByText("Legacy Traveler")).toBeInTheDocument();
+    expect(screen.queryByText("Inactive Traveler")).not.toBeInTheDocument();
+    expect(screen.getByText("2 registrations")).toBeInTheDocument();
+  });
 });

@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { fetchRegistrationsByTrip } from "../store/registrationsSlice";
 import { fetchActivities } from "../store/activitiesSlice";
 import "../styles/ExcursionListReport.css";
+import { selectActiveRegistrationsByTrip } from "../store/registrationSelectors";
 
 const EMPTY_ARRAY = [];
 
@@ -18,8 +19,8 @@ const ExcursionListReport = () => {
     error: null,
   });
 
-  const tripRegistrations = useSelector(
-    (state) => state.registrations.byTrip[tripId] ?? EMPTY_ARRAY,
+  const tripRegistrations = useSelector((state) =>
+    selectActiveRegistrationsByTrip(state, tripId),
   );
 
   const tripActivities = useSelector(
