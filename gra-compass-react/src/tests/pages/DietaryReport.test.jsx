@@ -245,4 +245,41 @@ describe("DietaryReport", () => {
       }),
     ).toBeInTheDocument();
   });
+  test("excludes inactive travelers from dietary reporting", () => {
+    renderDietaryReport({
+      registrationsByTrip: {
+        1: [
+          {
+            travelerNumber: "1001",
+            firstName: "Alex",
+            lastName: "Traveler",
+            isActive: true,
+            dietaryRequirements: "Gluten-free",
+          },
+          {
+            travelerNumber: "1002",
+            firstName: "Inactive",
+            lastName: "Traveler",
+            isActive: false,
+            dietaryRequirements: "Peanut allergy",
+          },
+          {
+            travelerNumber: "1003",
+            firstName: "Legacy",
+            lastName: "Traveler",
+            dietaryRequirements: "Dairy-free",
+          },
+        ],
+      },
+    });
+
+    expect(screen.getByText("Alex Traveler")).toBeInTheDocument();
+    expect(screen.getByText("Legacy Traveler")).toBeInTheDocument();
+    expect(screen.queryByText("Inactive Traveler")).not.toBeInTheDocument();
+    expect(screen.queryByText("Peanut allergy")).not.toBeInTheDocument();
+
+    expect(
+      screen.getByText("2 travelers with reported dietary restrictions"),
+    ).toBeInTheDocument();
+  });
 });

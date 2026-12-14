@@ -35,3 +35,24 @@
 .registration-card .traveler-email {
   color: #666;
 }
+
+.registration-card.registration-card-inactive {
+  background-color: #e5e7eb;
+  border-color: #9ca3af;
+}
+
+.registration-card.registration-card-inactive:hover {
+  background-color: #d1d5db;
+}
+
+.registration-card-inactive h3 {
+  color: #555;
+}
+
+.registration-deactivated-label {
+  margin-left: 10px;
+  color: #b42318;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}

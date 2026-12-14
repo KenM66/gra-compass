@@ -3,8 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
 import { fetchRegistrationsByTrip } from "../store/registrationsSlice";
 import "../styles/EmailAddressReport.css";
-
-const EMPTY_REGISTRATIONS = [];
+import { selectActiveRegistrationsByTrip } from "../store/registrationSelectors";
 
 const EmailAddressReport = () => {
   const [searchParams] = useSearchParams();
@@ -17,8 +16,8 @@ const EmailAddressReportContent = ({ tripId }) => {
   const dispatch = useDispatch();
   const [copyMessage, setCopyMessage] = useState("");
 
-  const tripRegistrations = useSelector(
-    (state) => state.registrations.byTrip[tripId] ?? EMPTY_REGISTRATIONS,
+  const tripRegistrations = useSelector((state) =>
+    selectActiveRegistrationsByTrip(state, tripId),
   );
 
   const status = useSelector((state) => state.registrations.status);

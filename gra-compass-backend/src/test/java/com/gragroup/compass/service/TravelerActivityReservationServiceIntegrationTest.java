@@ -44,6 +44,9 @@ class TravelerActivityReservationServiceIntegrationTest {
         @Autowired
         private TravelerActivityReservationRetryService retryService;
 
+        @Autowired
+        private RegistrationActivationService activationService;
+
         private final String testRegistrationId = UUID.randomUUID().toString();
 
         private final int testTravelerNumber = 2_000_000 + java.util.concurrent.ThreadLocalRandom.current()
@@ -894,6 +897,197 @@ class TravelerActivityReservationServiceIntegrationTest {
                 assertEquals(1, getReservedCount(TEST_SESSION_ID));
                 assertEquals(1, getReservedCount(REPLACEMENT_SESSION_ID));
                 assertEquals(1, getReservedCount(ADDITIONAL_SESSION_ID));
+        }
+
+        private void markRegistrationInactive() {
+                Registration registration = mongoTemplate.findById(
+                                testRegistrationId, Registration.class);
+
+                assertNotNull(registration);
+
+                registration.setActive(false);
+                mongoTemplate.save(registration);
+        }
+
+        @Test
+        void shouldRejectReservationForInactiveTraveler() {
+
+                markRegistrationInactive();
+
+                IllegalStateException exception = assertThrows(
+                                IllegalStateException.class,
+                                () -> travelerReservationService.reserveTravelerActivity(
+                                                TEST_TRIP_ID,
+                                                testTravelerNumber,
+                                                TEST_ACTIVITY_ID,
+                                                TEST_SESSION_ID));
+
+                assertEquals(
+                                "Registration is inactive",
+                                exception.getMessage());
+
+                Registration persisted = mongoTemplate.findById(
+                                testRegistrationId, Registration.class);
+
+                assertNotNull(persisted);
+                assertFalse(persisted.isActive());
+
+                assertTrue(persisted.getActivities() == null
+                                || persisted.getActivities().isEmpty());
+
+                assertEquals(0, getReservedCount(TEST_SESSION_ID));
+        }
+
+        @Test
+        void shouldRejectSessionSwitchForInactiveTraveler() {
+
+                createReplacementSession(1, 0, true);
+
+                travelerReservationService.reserveTravelerActivity(
+                                TEST_TRIP_ID,
+                                testTravelerNumber,
+                                TEST_ACTIVITY_ID,
+                                TEST_SESSION_ID);
+
+                markRegistrationInactive();
+
+                IllegalStateException exception = assertThrows(
+                                IllegalStateException.class,
+                                () -> travelerReservationService.switchTravelerActivitySession(
+                                                TEST_TRIP_ID,
+                                                testTravelerNumber,
+                                                TEST_ACTIVITY_ID,
+                                                TEST_SESSION_ID,
+                                                REPLACEMENT_SESSION_ID));
+
+                assertEquals(
+                                "Registration is inactive",
+                                exception.getMessage());
+
+                Registration persisted = mongoTemplate.findById(
+                                testRegistrationId, Registration.class);
+
+                assertNotNull(persisted);
+                assertFalse(persisted.isActive());
+                assertEquals(1, persisted.getActivities().size());
+
+                assertEquals(TEST_ACTIVITY_ID,
+                                persisted.getActivities().get(0).getActivityId());
+
+                assertEquals(TEST_SESSION_ID,
+                                persisted.getActivities().get(0).getSessionId());
+
+                assertEquals(1, getReservedCount(TEST_SESSION_ID));
+                assertEquals(0, getReservedCount(REPLACEMENT_SESSION_ID));
+        }
+
+        @Test
+        void shouldAllowCancellationForInactiveTraveler() {
+
+                travelerReservationService.reserveTravelerActivity(
+                                TEST_TRIP_ID,
+                                testTravelerNumber,
+                                TEST_ACTIVITY_ID,
+                                TEST_SESSION_ID);
+
+                markRegistrationInactive();
+
+                Registration updated = travelerReservationService.cancelTravelerActivity(
+                                TEST_TRIP_ID,
+                                testTravelerNumber,
+                                TEST_ACTIVITY_ID,
+                                TEST_SESSION_ID);
+
+                assertFalse(updated.isActive());
+                assertTrue(updated.getActivities().isEmpty());
+
+                Registration persisted = mongoTemplate.findById(
+                                testRegistrationId, Registration.class);
+
+                assertNotNull(persisted);
+                assertFalse(persisted.isActive());
+                assertTrue(persisted.getActivities().isEmpty());
+
+                assertEquals(0, getReservedCount(TEST_SESSION_ID));
+        }
+
+        @Test
+        void shouldPreventConcurrentReservationAndDeactivation()
+                        throws Exception {
+
+                ExecutorService executor = Executors.newFixedThreadPool(2);
+                CountDownLatch ready = new CountDownLatch(2);
+                CountDownLatch start = new CountDownLatch(1);
+
+                try {
+                        Future<Boolean> deactivation = executor.submit(() -> {
+                                ready.countDown();
+                                start.await();
+
+                                try {
+                                        activationService.deactivateTraveler(
+                                                        TEST_TRIP_ID,
+                                                        testTravelerNumber);
+
+                                        return true;
+                                } catch (IllegalStateException exception) {
+                                        return false;
+                                }
+                        });
+
+                        Future<Boolean> reservation = executor.submit(() -> {
+                                ready.countDown();
+                                start.await();
+
+                                try {
+                                        retryService.reserveTravelerActivity(
+                                                        TEST_TRIP_ID,
+                                                        testTravelerNumber,
+                                                        TEST_ACTIVITY_ID,
+                                                        TEST_SESSION_ID);
+
+                                        return true;
+                                } catch (IllegalStateException exception) {
+                                        return false;
+                                }
+                        });
+
+                        assertTrue(ready.await(10, TimeUnit.SECONDS));
+
+                        start.countDown();
+
+                        boolean deactivated = deactivation.get(10, TimeUnit.SECONDS);
+
+                        boolean reserved = reservation.get(10, TimeUnit.SECONDS);
+
+                        assertNotEquals(deactivated, reserved);
+
+                        Registration persisted = mongoTemplate.findById(
+                                        testRegistrationId,
+                                        Registration.class);
+
+                        assertNotNull(persisted);
+
+                        if (deactivated) {
+                                assertFalse(persisted.isActive());
+
+                                assertTrue(persisted.getActivities() == null
+                                                || persisted.getActivities().isEmpty());
+
+                                assertEquals(0, getReservedCount());
+                        } else {
+                                assertTrue(persisted.isActive());
+                                assertNotNull(persisted.getActivities());
+                                assertEquals(1, persisted.getActivities().size());
+                                assertEquals(1, getReservedCount());
+                        }
+
+                } finally {
+                        start.countDown();
+                        executor.shutdownNow();
+                        assertTrue(executor.awaitTermination(
+                                        10, TimeUnit.SECONDS));
+                }
         }
 
 }

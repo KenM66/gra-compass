@@ -27,6 +27,16 @@ import java.util.NoSuchElementException;
 import java.time.LocalDate;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import com.gragroup.compass.service.RegistrationActivationService;
+import org.springframework.dao.DataIntegrityViolationException;
+import com.mongodb.MongoException;
+
+import jakarta.servlet.ServletException;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 @WebMvcTest(RegistrationController.class)
 class RegistrationControllerTest {
@@ -42,6 +52,9 @@ class RegistrationControllerTest {
 
         @MockitoBean
         private TravelerActivityReservationRetryService travelerActivityReservationRetryService;
+
+        @MockitoBean
+        private RegistrationActivationService registrationActivationService;
 
         @Test
         void updatesRegistration() throws Exception {
@@ -676,5 +689,292 @@ class RegistrationControllerTest {
                                 .andExpect(status().isBadRequest());
 
                 verifyNoInteractions(registrationService);
+        }
+
+        // =====================================================
+        // REGISTRATION ACTIVATION MAPPING TESTS
+        // =====================================================
+
+        @Test
+        void shouldDefaultRegistrationToActiveWhenStatusIsOmitted()
+                        throws Exception {
+
+                when(registrationService.updateRegistration(
+                                org.mockito.ArgumentMatchers.eq("trip123"),
+                                org.mockito.ArgumentMatchers.eq(1047),
+                                any(Registration.class)))
+                                .thenAnswer(invocation -> {
+
+                                        Registration registration = invocation.getArgument(2);
+
+                                        assertTrue(registration.isActive());
+
+                                        return Optional.of(registration);
+                                });
+
+                mockMvc.perform(put("/api/trips/trip123/registrations/1047")
+                                .contentType("application/json")
+                                .content("""
+                                                {
+                                                    "firstName": "Robert"
+                                                }
+                                                """))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.isActive").value(true))
+                                .andExpect(jsonPath("$.active").doesNotHaveJsonPath());
+        }
+
+        @Test
+        void shouldAcceptAndReturnExplicitlyActiveRegistration()
+                        throws Exception {
+
+                when(registrationService.updateRegistration(
+                                org.mockito.ArgumentMatchers.eq("trip123"),
+                                org.mockito.ArgumentMatchers.eq(1047),
+                                any(Registration.class)))
+                                .thenAnswer(invocation -> {
+
+                                        Registration registration = invocation.getArgument(2);
+
+                                        assertTrue(registration.isActive());
+
+                                        return Optional.of(registration);
+                                });
+
+                mockMvc.perform(put("/api/trips/trip123/registrations/1047")
+                                .contentType("application/json")
+                                .content("""
+                                                {
+                                                    "isActive": true
+                                                }
+                                                """))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.isActive").value(true))
+                                .andExpect(jsonPath("$.active").doesNotHaveJsonPath());
+        }
+
+        @Test
+        void shouldAcceptAndReturnExplicitlyInactiveRegistration()
+                        throws Exception {
+
+                when(registrationService.updateRegistration(
+                                org.mockito.ArgumentMatchers.eq("trip123"),
+                                org.mockito.ArgumentMatchers.eq(1047),
+                                any(Registration.class)))
+                                .thenAnswer(invocation -> {
+
+                                        Registration registration = invocation.getArgument(2);
+
+                                        assertFalse(registration.isActive());
+
+                                        return Optional.of(registration);
+                                });
+
+                mockMvc.perform(put("/api/trips/trip123/registrations/1047")
+                                .contentType("application/json")
+                                .content("""
+                                                {
+                                                    "isActive": false
+                                                }
+                                                """))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.isActive").value(false))
+                                .andExpect(jsonPath("$.active").doesNotHaveJsonPath());
+        }
+
+        @Test
+        void deactivatesTraveler() throws Exception {
+                Registration registration = new Registration();
+                registration.setTripId("trip123");
+                registration.setTravelerNumber(1047);
+                registration.setActive(false);
+
+                when(registrationActivationService.deactivateTraveler(
+                                "trip123", 1047))
+                                .thenReturn(registration);
+
+                mockMvc.perform(put(
+                                "/api/trips/trip123/registrations/1047/deactivate"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.tripId").value("trip123"))
+                                .andExpect(jsonPath("$.travelerNumber").value(1047))
+                                .andExpect(jsonPath("$.isActive").value(false));
+
+                verify(registrationActivationService)
+                                .deactivateTraveler("trip123", 1047);
+        }
+
+        @Test
+        void reactivatesTraveler() throws Exception {
+                Registration registration = new Registration();
+                registration.setTripId("trip123");
+                registration.setTravelerNumber(1047);
+                registration.setActive(true);
+
+                when(registrationActivationService.reactivateTraveler(
+                                "trip123", 1047))
+                                .thenReturn(registration);
+
+                mockMvc.perform(put(
+                                "/api/trips/trip123/registrations/1047/reactivate"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.tripId").value("trip123"))
+                                .andExpect(jsonPath("$.travelerNumber").value(1047))
+                                .andExpect(jsonPath("$.isActive").value(true));
+
+                verify(registrationActivationService)
+                                .reactivateTraveler("trip123", 1047);
+        }
+
+        @Test
+        void returnsNotFoundWhenDeactivatingNonexistentTraveler()
+                        throws Exception {
+
+                when(registrationActivationService.deactivateTraveler(
+                                "trip123", 1047))
+                                .thenThrow(new NoSuchElementException(
+                                                "Registration not found"));
+
+                mockMvc.perform(put(
+                                "/api/trips/trip123/registrations/1047/deactivate"))
+                                .andExpect(status().isNotFound());
+
+                verify(registrationActivationService)
+                                .deactivateTraveler("trip123", 1047);
+        }
+
+        @Test
+        void returnsNotFoundWhenReactivatingNonexistentTraveler()
+                        throws Exception {
+
+                when(registrationActivationService.reactivateTraveler(
+                                "trip123", 1047))
+                                .thenThrow(new NoSuchElementException(
+                                                "Registration not found"));
+
+                mockMvc.perform(put(
+                                "/api/trips/trip123/registrations/1047/reactivate"))
+                                .andExpect(status().isNotFound());
+
+                verify(registrationActivationService)
+                                .reactivateTraveler("trip123", 1047);
+        }
+
+        @Test
+        void rejectsDeactivationWhenTravelerHasGuest()
+                        throws Exception {
+
+                String message = "Remove the guest before deactivating the traveler.";
+
+                when(registrationActivationService.deactivateTraveler(
+                                "trip123", 1047))
+                                .thenThrow(new IllegalStateException(message));
+
+                mockMvc.perform(put(
+                                "/api/trips/trip123/registrations/1047/deactivate"))
+                                .andExpect(status().isConflict())
+                                .andExpect(jsonPath("$.message").value(message));
+        }
+
+        @Test
+        void rejectsDeactivationWhenTravelerHasReservations()
+                        throws Exception {
+
+                String message = "Cancel all activity reservations before "
+                                + "deactivating the traveler.";
+
+                when(registrationActivationService.deactivateTraveler(
+                                "trip123", 1047))
+                                .thenThrow(new IllegalStateException(message));
+
+                mockMvc.perform(put(
+                                "/api/trips/trip123/registrations/1047/deactivate"))
+                                .andExpect(status().isConflict())
+                                .andExpect(jsonPath("$.message").value(message));
+        }
+
+        @Test
+        void returnsConflictWhenActivationEncountersWriteConflict()
+                        throws Exception {
+
+                when(registrationActivationService.deactivateTraveler(
+                                "trip123", 1047))
+                                .thenThrow(new DataIntegrityViolationException(
+                                                "Write conflict",
+                                                new MongoException(112, "WriteConflict")));
+
+                mockMvc.perform(put(
+                                "/api/trips/trip123/registrations/1047/deactivate"))
+                                .andExpect(status().isConflict())
+                                .andExpect(jsonPath("$.message").value(
+                                                "Registration changed concurrently. Please retry."));
+        }
+
+        @Test
+        void returnsConflictWhenProfileUpdateEncountersWriteConflict()
+                        throws Exception {
+
+                when(registrationService.updateRegistration(
+                                org.mockito.ArgumentMatchers.eq("trip123"),
+                                org.mockito.ArgumentMatchers.eq(1047),
+                                any(Registration.class)))
+                                .thenThrow(new DataIntegrityViolationException(
+                                                "Write conflict",
+                                                new MongoException(112, "WriteConflict")));
+
+                mockMvc.perform(put(
+                                "/api/trips/trip123/registrations/1047")
+                                .contentType("application/json")
+                                .content("""
+                                                {
+                                                    "firstName": "Bob"
+                                                }
+                                                """))
+                                .andExpect(status().isConflict())
+                                .andExpect(jsonPath("$.message").value(
+                                                "Registration changed concurrently. Please retry."));
+        }
+
+        @Test
+        void returnsConflictWhenReactivationEncountersWriteConflict()
+                        throws Exception {
+
+                when(registrationActivationService.reactivateTraveler(
+                                "trip123", 1047))
+                                .thenThrow(new DataIntegrityViolationException(
+                                                "Write conflict",
+                                                new MongoException(112, "WriteConflict")));
+
+                mockMvc.perform(put(
+                                "/api/trips/trip123/registrations/1047/reactivate"))
+                                .andExpect(status().isConflict())
+                                .andExpect(jsonPath("$.message").value(
+                                                "Registration changed concurrently. Please retry."));
+
+                verify(registrationActivationService)
+                                .reactivateTraveler("trip123", 1047);
+        }
+
+        @Test
+        void doesNotTreatUnrelatedDatabaseErrorAsWriteConflict()
+                        throws Exception {
+
+                DataIntegrityViolationException databaseException = new DataIntegrityViolationException(
+                                "Duplicate key",
+                                new MongoException(11000, "DuplicateKey"));
+
+                when(registrationActivationService.deactivateTraveler(
+                                "trip123", 1047))
+                                .thenThrow(databaseException);
+
+                ServletException exception = assertThrows(
+                                ServletException.class,
+                                () -> mockMvc.perform(put(
+                                                "/api/trips/trip123/registrations/1047/deactivate")));
+
+                assertSame(databaseException, exception.getCause());
+
+                verify(registrationActivationService)
+                                .deactivateTraveler("trip123", 1047);
         }
 }

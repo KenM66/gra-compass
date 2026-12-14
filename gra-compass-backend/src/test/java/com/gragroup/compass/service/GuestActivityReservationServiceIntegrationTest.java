@@ -1092,4 +1092,119 @@ class GuestActivityReservationServiceIntegrationTest {
                 assertEquals(1, getReservedCount(REPLACEMENT_SESSION_ID));
                 assertEquals(1, getReservedCount(ADDITIONAL_SESSION_ID));
         }
+
+        private void markRegistrationInactive() {
+                Registration registration = mongoTemplate.findById(
+                                savedRegistrationId, Registration.class);
+
+                assertNotNull(registration);
+
+                registration.setActive(false);
+                mongoTemplate.save(registration);
+        }
+
+        @Test
+        void shouldRejectGuestReservationForInactiveTraveler() {
+
+                markRegistrationInactive();
+
+                IllegalStateException exception = assertThrows(
+                                IllegalStateException.class,
+                                () -> guestReservationService.reserveGuestActivity(
+                                                TEST_TRIP_ID,
+                                                testTravelerNumber,
+                                                TEST_ACTIVITY_ID,
+                                                TEST_SESSION_ID));
+
+                assertEquals(
+                                "Registration is inactive",
+                                exception.getMessage());
+
+                Registration persisted = mongoTemplate.findById(
+                                savedRegistrationId, Registration.class);
+
+                assertNotNull(persisted);
+                assertFalse(persisted.isActive());
+                assertNotNull(persisted.getGuest());
+
+                assertTrue(persisted.getGuest().getActivities() == null
+                                || persisted.getGuest().getActivities().isEmpty());
+
+                assertEquals(0, getReservedCount(TEST_SESSION_ID));
+        }
+
+        @Test
+        void shouldRejectGuestSessionSwitchForInactiveTraveler() {
+
+                createTestSession(REPLACEMENT_SESSION_ID, 1, 0, true);
+
+                guestReservationService.reserveGuestActivity(
+                                TEST_TRIP_ID,
+                                testTravelerNumber,
+                                TEST_ACTIVITY_ID,
+                                TEST_SESSION_ID);
+
+                markRegistrationInactive();
+
+                IllegalStateException exception = assertThrows(
+                                IllegalStateException.class,
+                                () -> guestReservationService.switchGuestActivitySession(
+                                                TEST_TRIP_ID,
+                                                testTravelerNumber,
+                                                TEST_ACTIVITY_ID,
+                                                TEST_SESSION_ID,
+                                                REPLACEMENT_SESSION_ID));
+
+                assertEquals(
+                                "Registration is inactive",
+                                exception.getMessage());
+
+                Registration persisted = mongoTemplate.findById(
+                                savedRegistrationId, Registration.class);
+
+                assertNotNull(persisted);
+                assertFalse(persisted.isActive());
+                assertNotNull(persisted.getGuest());
+                assertEquals(1, persisted.getGuest().getActivities().size());
+
+                ActivitySelection selection = persisted.getGuest().getActivities().get(0);
+
+                assertEquals(TEST_ACTIVITY_ID, selection.getActivityId());
+                assertEquals(TEST_SESSION_ID, selection.getSessionId());
+
+                assertEquals(1, getReservedCount(TEST_SESSION_ID));
+                assertEquals(0, getReservedCount(REPLACEMENT_SESSION_ID));
+        }
+
+        @Test
+        void shouldAllowGuestCancellationForInactiveTraveler() {
+
+                guestReservationService.reserveGuestActivity(
+                                TEST_TRIP_ID,
+                                testTravelerNumber,
+                                TEST_ACTIVITY_ID,
+                                TEST_SESSION_ID);
+
+                markRegistrationInactive();
+
+                Registration updated = guestReservationService.cancelGuestActivity(
+                                TEST_TRIP_ID,
+                                testTravelerNumber,
+                                TEST_ACTIVITY_ID,
+                                TEST_SESSION_ID);
+
+                assertFalse(updated.isActive());
+                assertNotNull(updated.getGuest());
+                assertTrue(updated.getGuest().getActivities().isEmpty());
+
+                Registration persisted = mongoTemplate.findById(
+                                savedRegistrationId, Registration.class);
+
+                assertNotNull(persisted);
+                assertFalse(persisted.isActive());
+                assertNotNull(persisted.getGuest());
+                assertTrue(persisted.getGuest().getActivities().isEmpty());
+
+                assertEquals(0, getReservedCount(TEST_SESSION_ID));
+        }
 }

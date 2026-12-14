@@ -49,6 +49,9 @@ public class GuestActivityReservationService {
                                 .orElseThrow(() -> new NoSuchElementException(
                                                 "Registration not found"));
 
+                if (!registration.isActive()) {
+                        throw new IllegalStateException("Registration is inactive");
+                }
                 validateGuest(registration);
 
                 Activity activity = findAndValidateActivity(
@@ -225,6 +228,7 @@ public class GuestActivityReservationService {
 
                 Query query = new Query(
                                 Criteria.where("_id").is(registration.getId())
+                                                .and("isActive").ne(false)
                                                 .and("bringingGuest").is(true)
                                                 .and("guest").ne(null)
                                                 .and("guest.activities").not().elemMatch(

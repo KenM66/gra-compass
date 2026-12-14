@@ -4,17 +4,21 @@ import RegistrationCard from "./RegistrationCard";
 const RegistrationList = ({ tripId, registrations }) => {
   const [searchTerm, setSearchTerm] = useState("");
 
-  const filteredRegistrations = registrations.filter((registration) => {
-    const search = searchTerm.toLowerCase();
+  const filteredRegistrations = registrations
+    .filter((registration) => {
+      const search = searchTerm.toLowerCase();
 
-    return (
-      registration.travelerNumber.toString().includes(search) ||
-      `${registration.firstName} ${registration.lastName}`
-        .toLowerCase()
-        .includes(search) ||
-      registration.email.toLowerCase().includes(search)
+      return (
+        registration.travelerNumber.toString().includes(search) ||
+        `${registration.firstName} ${registration.lastName}`
+          .toLowerCase()
+          .includes(search) ||
+        registration.email.toLowerCase().includes(search)
+      );
+    })
+    .sort(
+      (a, b) => Number(a.isActive === false) - Number(b.isActive === false),
     );
-  });
 
   return (
     <>
@@ -37,6 +41,7 @@ const RegistrationList = ({ tripId, registrations }) => {
               name={`${registration.firstName} ${registration.lastName}`}
               email={registration.email}
               bringingGuest={registration.bringingGuest}
+              isActive={registration.isActive}
             />
           ))
         ) : (

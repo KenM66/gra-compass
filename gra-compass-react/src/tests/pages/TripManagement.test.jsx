@@ -27,6 +27,35 @@ const registrationsByTrip = {
   1: [],
 };
 
+const mixedRegistrationsByTrip = {
+  1: [
+    {
+      travelerNumber: 1001,
+      firstName: "Robert",
+      lastName: "Henderson",
+      isActive: true,
+      bringingGuest: true,
+      guest: {
+        firstName: "Amanda",
+        lastName: "Henderson",
+      },
+    },
+    {
+      travelerNumber: 1002,
+      firstName: "Inactive",
+      lastName: "Traveler",
+      isActive: false,
+      bringingGuest: false,
+    },
+    {
+      travelerNumber: 1003,
+      firstName: "Snow",
+      lastName: "White",
+      bringingGuest: false,
+    },
+  ],
+};
+
 const activitiesWithReservations = (reservedCount) =>
   (selectionsByTrip[1] || []).map((activity, index) => ({
     ...activity,
@@ -305,6 +334,201 @@ const getActivityCard = (name) =>
   screen.getByText(name).closest(".selection-card");
 
 describe("TripManagement", () => {
+  test("displays only active registrations in the registration summary", () => {
+    renderTripManagement({
+      testRegistrationsByTrip: mixedRegistrationsByTrip,
+    });
+
+    const summary = screen
+      .getByRole("heading", { name: "Registration Summary" })
+      .closest("section");
+
+    const registrationCount = within(summary)
+      .getByText("Registrations")
+      .parentElement.querySelector("strong");
+
+    expect(registrationCount).toHaveTextContent(/^2$/);
+  });
+
+  test("displays only active travelers including their guests", () => {
+    renderTripManagement({
+      testRegistrationsByTrip: mixedRegistrationsByTrip,
+    });
+
+    const summary = screen
+      .getByRole("heading", { name: "Registration Summary" })
+      .closest("section");
+
+    const travelerCount = within(summary)
+      .getByText("Total Travelers")
+      .parentElement.querySelector("strong");
+
+    expect(travelerCount).toHaveTextContent(/^3$/);
+  });
+
+  test("displays zero registrations and travelers when all registrations are inactive", () => {
+    renderTripManagement({
+      testRegistrationsByTrip: {
+        1: mixedRegistrationsByTrip[1].map((registration) => ({
+          ...registration,
+          isActive: false,
+        })),
+      },
+    });
+
+    const summary = screen
+      .getByRole("heading", { name: "Registration Summary" })
+      .closest("section");
+
+    const registrationCount = within(summary)
+      .getByText("Registrations")
+      .parentElement.querySelector("strong");
+
+    const travelerCount = within(summary)
+      .getByText("Total Travelers")
+      .parentElement.querySelector("strong");
+
+    expect(registrationCount).toHaveTextContent(/^0$/);
+    expect(travelerCount).toHaveTextContent(/^0$/);
+  });
+
+  test("displays legacy registrations without an activation field as active", () => {
+    renderTripManagement({
+      testRegistrationsByTrip: {
+        1: [
+          {
+            travelerNumber: 1003,
+            firstName: "Snow",
+            lastName: "White",
+            bringingGuest: false,
+          },
+        ],
+      },
+    });
+
+    const summary = screen
+      .getByRole("heading", { name: "Registration Summary" })
+      .closest("section");
+
+    const registrationCount = within(summary)
+      .getByText("Registrations")
+      .parentElement.querySelector("strong");
+
+    const travelerCount = within(summary)
+      .getByText("Total Travelers")
+      .parentElement.querySelector("strong");
+
+    expect(registrationCount).toHaveTextContent(/^1$/);
+    expect(travelerCount).toHaveTextContent(/^1$/);
+  });
+  test("allows registration capacity equal to the active registration count", async () => {
+    const user = userEvent.setup();
+
+    const { store } = renderTripManagement({
+      testRegistrationsByTrip: mixedRegistrationsByTrip,
+      mutationResponse: {
+        ...trip,
+        registrationCapacity: 2,
+      },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Edit Settings" }));
+
+    const input = screen.getByLabelText("Registration Capacity");
+
+    await user.clear(input);
+    await user.type(input, "2");
+
+    await user.click(screen.getByRole("button", { name: "Save Settings" }));
+
+    await waitFor(() => {
+      expect(
+        store.getState().trips.items.find((item) => item.id === 1)
+          .registrationCapacity,
+      ).toBe(2);
+    });
+  });
+
+  test("allows traveler capacity equal to the active traveler count including guests", async () => {
+    const user = userEvent.setup();
+
+    const { store } = renderTripManagement({
+      testRegistrationsByTrip: mixedRegistrationsByTrip,
+      mutationResponse: {
+        ...trip,
+        registrationCapacity: 3,
+        travelerCapacity: 3,
+      },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Edit Settings" }));
+
+    const registrationInput = screen.getByLabelText("Registration Capacity");
+
+    const travelerInput = screen.getByLabelText("Traveler Capacity");
+
+    await user.clear(registrationInput);
+    await user.type(registrationInput, "3");
+
+    await user.clear(travelerInput);
+    await user.type(travelerInput, "3");
+
+    await user.click(screen.getByRole("button", { name: "Save Settings" }));
+
+    await waitFor(() => {
+      expect(
+        store.getState().trips.items.find((item) => item.id === 1)
+          .travelerCapacity,
+      ).toBe(3);
+    });
+  });
+
+  test("retains inactive registration cards in the registrations tab", () => {
+    renderTripManagement({
+      testRegistrationsByTrip: mixedRegistrationsByTrip,
+      initialEntry: "/trips/1/manage?tab=registrations",
+    });
+
+    expect(
+      screen.getByRole("heading", { name: "Traveler #1001" }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("heading", {
+        name: /Traveler #1002.*Deactivated/,
+      }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("heading", { name: "Traveler #1003" }),
+    ).toBeInTheDocument();
+  });
+
+  test("rejects registration capacity below the active registration count", async () => {
+    const user = userEvent.setup();
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+
+    try {
+      renderTripManagement({
+        testRegistrationsByTrip: mixedRegistrationsByTrip,
+      });
+
+      await user.click(screen.getByRole("button", { name: "Edit Settings" }));
+
+      const input = screen.getByLabelText("Registration Capacity");
+
+      await user.clear(input);
+      await user.type(input, "1");
+
+      await user.click(screen.getByRole("button", { name: "Save Settings" }));
+
+      expect(alertSpy).toHaveBeenCalledWith(
+        "Registration capacity cannot be lower than the 2 existing registrations.",
+      );
+    } finally {
+      alertSpy.mockRestore();
+    }
+  });
   test("displays the trip summary", () => {
     renderTripManagement();
 

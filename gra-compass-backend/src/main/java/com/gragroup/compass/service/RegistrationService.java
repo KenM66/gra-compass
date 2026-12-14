@@ -3,6 +3,7 @@ package com.gragroup.compass.service;
 import com.gragroup.compass.model.Registration;
 import com.gragroup.compass.repository.RegistrationRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,12 +23,16 @@ public class RegistrationService {
         }
 
         public long countRegistrationsByTripId(String tripId) {
-                return registrationRepository.countByTripId(tripId);
+                return registrationRepository.findByTripId(tripId)
+                                .stream()
+                                .filter(Registration::isActive)
+                                .count();
         }
 
         public long countTravelersByTripId(String tripId) {
                 return registrationRepository.findByTripId(tripId)
                                 .stream()
+                                .filter(Registration::isActive)
                                 .mapToLong(registration -> registration.isBringingGuest()
                                                 && registration.getGuest() != null ? 2 : 1)
                                 .sum();
@@ -45,6 +50,7 @@ public class RegistrationService {
                                 travelerNumber);
         }
 
+        @Transactional
         public Optional<Registration> updateRegistration(
                         String tripId,
                         int travelerNumber,
@@ -53,6 +59,14 @@ public class RegistrationService {
                 return registrationRepository
                                 .findByTripIdAndTravelerNumber(tripId, travelerNumber)
                                 .map(existingRegistration -> {
+                                        if (!existingRegistration.isActive()
+                                                        && (updatedRegistration.isBringingGuest()
+                                                                        || updatedRegistration.getGuest() != null)) {
+
+                                                throw new IllegalArgumentException(
+                                                                "Cannot add a guest to an inactive registration. "
+                                                                                + "Reactivate the traveler first.");
+                                        }
                                         if (!Objects.equals(
                                                         activitySelectionKeys(existingRegistration.getActivities()),
                                                         activitySelectionKeys(updatedRegistration.getActivities()))) {

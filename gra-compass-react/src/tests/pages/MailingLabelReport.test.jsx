@@ -219,6 +219,7 @@ describe("MailingLabelReport", () => {
         {
           firstName: "Mary",
           lastName: "Jones",
+          isActive: true,
           address: {
             street: "12345 Oak Street",
             city: "Ridgewood",
@@ -230,6 +231,18 @@ describe("MailingLabelReport", () => {
             firstName: "Josh",
             lastName: "Jones",
           },
+        },
+        {
+          firstName: "Inactive",
+          lastName: "ExcludedTraveler",
+          isActive: false,
+          address: {
+            street: "999 Excluded Street",
+          },
+        },
+        {
+          firstName: "Legacy",
+          lastName: "Traveler",
         },
       ],
     });
@@ -245,6 +258,20 @@ describe("MailingLabelReport", () => {
     const blob = createObjectURL.mock.calls[0][0];
 
     expect(blob).toBeInstanceOf(Blob);
+
+    const csvContent = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+
+      reader.readAsText(blob);
+    });
+
+    expect(csvContent).toContain("Mary and Josh Jones");
+    expect(csvContent).toContain("Legacy Traveler");
+    expect(csvContent).not.toContain("ExcludedTraveler");
+    expect(csvContent).not.toContain("999 Excluded Street");
 
     expect(click).toHaveBeenCalledTimes(1);
 
@@ -534,5 +561,40 @@ describe("MailingLabelReport", () => {
         name: "Download CSV",
       }),
     ).toBeEnabled();
+  });
+  test("excludes inactive travelers from mailing labels", async () => {
+    renderReport({
+      1: [
+        {
+          travelerNumber: "1001",
+          firstName: "Alex",
+          lastName: "Traveler",
+          isActive: true,
+        },
+        {
+          travelerNumber: "1002",
+          firstName: "Inactive",
+          lastName: "Traveler",
+          isActive: false,
+        },
+        {
+          travelerNumber: "1003",
+          firstName: "Legacy",
+          lastName: "Traveler",
+        },
+      ],
+    });
+
+    expect(
+      await screen.findByRole("cell", { name: "Alex Traveler" }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("cell", { name: "Legacy Traveler" }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole("cell", { name: "Inactive Traveler" }),
+    ).not.toBeInTheDocument();
   });
 });

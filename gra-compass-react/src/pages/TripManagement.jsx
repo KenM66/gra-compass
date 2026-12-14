@@ -14,6 +14,7 @@ import {
   resumeRegistrations,
 } from "../store/tripsSlice";
 import { fetchRegistrationsByTrip } from "../store/registrationsSlice";
+import { selectActiveRegistrationsByTrip } from "../store/registrationSelectors";
 import { fetchActivities } from "../store/activitiesSlice";
 
 const TripManagement = () => {
@@ -60,6 +61,10 @@ const TripManagement = () => {
     (state) => state.registrations.byTrip[tripId] || [],
   );
 
+  const activeRegistrations = useSelector((state) =>
+    selectActiveRegistrationsByTrip(state, tripId),
+  );
+
   const storedSelections = useSelector(
     (state) => state.activities.byTrip[tripId],
   );
@@ -88,7 +93,7 @@ const TripManagement = () => {
       ?.sessions?.find((session) => session.id === sessionId)?.reservedCount ??
     0;
 
-  const travelerCount = tripRegistrations.reduce(
+  const travelerCount = activeRegistrations.reduce(
     (total, registration) =>
       total + 1 + (registration.bringingGuest && registration.guest ? 1 : 0),
     0,
@@ -234,9 +239,9 @@ const TripManagement = () => {
       return;
     }
 
-    if (newRegistrationCapacity < tripRegistrations.length) {
+    if (newRegistrationCapacity < activeRegistrations.length) {
       alert(
-        `Registration capacity cannot be lower than the ${tripRegistrations.length} existing registrations.`,
+        `Registration capacity cannot be lower than the ${activeRegistrations.length} existing registrations.`,
       );
       return;
     }
@@ -907,7 +912,7 @@ const TripManagement = () => {
         ) : (
           <RegistrationSummary
             status={registrationStatus}
-            registrationCount={tripRegistrations.length}
+            registrationCount={activeRegistrations.length}
             travelerCount={travelerCount}
             registrationCloseDate={trip?.registrationCloseDate}
             onEditSettings={() => setEditingRegistrationSettings(true)}

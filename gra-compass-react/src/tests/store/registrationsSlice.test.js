@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import registrationsReducer, {
   switchTravelerActivitySession,
   switchGuestActivitySession,
+  deactivateTraveler,
+  reactivateTraveler,
 } from "../../store/registrationsSlice";
 
 const TRIP_ID = "trip123";
@@ -20,6 +22,11 @@ const switchArguments = {
   activityId: ACTIVITY_ID,
   currentSessionId: CURRENT_SESSION_ID,
   newSessionId: NEW_SESSION_ID,
+};
+
+const activationArguments = {
+  tripId: TRIP_ID,
+  travelerNumber: TRAVELER_NUMBER,
 };
 
 const originalRegistration = {
@@ -69,7 +76,20 @@ const updatedGuestRegistration = {
   },
 };
 
-const createTestStore = () =>
+const activeRegistration = {
+  ...originalRegistration,
+  isActive: true,
+  bringingGuest: false,
+  guest: null,
+  activities: [],
+};
+
+const inactiveRegistration = {
+  ...activeRegistration,
+  isActive: false,
+};
+
+const createTestStore = (registration = originalRegistration) =>
   configureStore({
     reducer: {
       registrations: registrationsReducer,
@@ -77,7 +97,7 @@ const createTestStore = () =>
     preloadedState: {
       registrations: {
         byTrip: {
-          [TRIP_ID]: [structuredClone(originalRegistration)],
+          [TRIP_ID]: [structuredClone(registration)],
         },
         status: "succeeded",
         error: null,
@@ -268,6 +288,150 @@ describe("registrationsSlice", () => {
       });
 
       expect(getStoredRegistration(store)).toEqual(originalRegistration);
+    });
+  });
+
+  describe("deactivateTraveler", () => {
+    it("calls the traveler deactivation endpoint", async () => {
+      const store = createTestStore(activeRegistration);
+
+      mockSuccessfulResponse(inactiveRegistration);
+
+      const result = await store.dispatch(
+        deactivateTraveler(activationArguments),
+      );
+
+      expect(deactivateTraveler.fulfilled.match(result)).toBe(true);
+
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      expect(fetch).toHaveBeenCalledWith(`${BASE_URL}/deactivate`, {
+        method: "PUT",
+      });
+    });
+
+    it("updates the stored registration to inactive", async () => {
+      const store = createTestStore(activeRegistration);
+
+      mockSuccessfulResponse(inactiveRegistration);
+
+      await store.dispatch(deactivateTraveler(activationArguments)).unwrap();
+
+      expect(getStoredRegistration(store)).toEqual(inactiveRegistration);
+    });
+
+    it.each([
+      "Remove the guest before deactivating the traveler.",
+      "Cancel all activity reservations before deactivating the traveler.",
+      "Registration changed concurrently. Please retry.",
+    ])("preserves the API conflict message: %s", async (message) => {
+      const store = createTestStore(activeRegistration);
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: false,
+          status: 409,
+          json: async () => ({ message }),
+        }),
+      );
+
+      await expect(
+        store.dispatch(deactivateTraveler(activationArguments)).unwrap(),
+      ).rejects.toMatchObject({ message });
+
+      expect(getStoredRegistration(store)).toEqual(activeRegistration);
+    });
+
+    it("handles an error response without a JSON body", async () => {
+      const store = createTestStore(activeRegistration);
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: false,
+          status: 404,
+          json: async () => {
+            throw new SyntaxError("Unexpected end of JSON input");
+          },
+        }),
+      );
+
+      await expect(
+        store.dispatch(deactivateTraveler(activationArguments)).unwrap(),
+      ).rejects.toMatchObject({
+        message: "Failed to deactivate traveler (404)",
+      });
+
+      expect(getStoredRegistration(store)).toEqual(activeRegistration);
+    });
+  });
+
+  describe("reactivateTraveler", () => {
+    it("calls the traveler reactivation endpoint", async () => {
+      const store = createTestStore(inactiveRegistration);
+
+      mockSuccessfulResponse(activeRegistration);
+
+      const result = await store.dispatch(
+        reactivateTraveler(activationArguments),
+      );
+
+      expect(reactivateTraveler.fulfilled.match(result)).toBe(true);
+
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      expect(fetch).toHaveBeenCalledWith(`${BASE_URL}/reactivate`, {
+        method: "PUT",
+      });
+    });
+
+    it("updates the stored registration to active", async () => {
+      const store = createTestStore(inactiveRegistration);
+
+      mockSuccessfulResponse(activeRegistration);
+
+      await store.dispatch(reactivateTraveler(activationArguments)).unwrap();
+
+      expect(getStoredRegistration(store)).toEqual(activeRegistration);
+    });
+
+    it("preserves inactive status when reactivation fails", async () => {
+      const store = createTestStore(inactiveRegistration);
+
+      const message = "Registration changed concurrently. Please retry.";
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: false,
+          status: 409,
+          json: async () => ({ message }),
+        }),
+      );
+
+      await expect(
+        store.dispatch(reactivateTraveler(activationArguments)).unwrap(),
+      ).rejects.toMatchObject({ message });
+
+      expect(getStoredRegistration(store)).toEqual(inactiveRegistration);
+    });
+
+    it("preserves inactive status when a network request fails", async () => {
+      const store = createTestStore(inactiveRegistration);
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockRejectedValue(new Error("Failed to fetch")),
+      );
+
+      await expect(
+        store.dispatch(reactivateTraveler(activationArguments)).unwrap(),
+      ).rejects.toMatchObject({
+        message: "Failed to fetch",
+      });
+
+      expect(getStoredRegistration(store)).toEqual(inactiveRegistration);
     });
   });
 });

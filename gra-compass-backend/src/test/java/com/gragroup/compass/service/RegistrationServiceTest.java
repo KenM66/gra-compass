@@ -438,4 +438,194 @@ class RegistrationServiceTest {
                 verify(registrationRepository).save(existing);
         }
 
+        // =====================================================
+        // REGISTRATION ACTIVATION SAFEGUARD TESTS
+        // =====================================================
+
+        @Test
+        void shouldNotDeactivateThroughOrdinaryProfileUpdate() {
+
+                Registration existing = new Registration();
+
+                Registration updated = new Registration();
+                updated.setActive(false);
+
+                when(registrationRepository.findByTripIdAndTravelerNumber(
+                                "trip123", 1047))
+                                .thenReturn(Optional.of(existing));
+
+                when(registrationRepository.save(any(Registration.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
+
+                Registration saved = registrationService.updateRegistration(
+                                "trip123", 1047, updated).orElseThrow();
+
+                assertTrue(saved.isActive());
+        }
+
+        @Test
+        void shouldNotReactivateThroughOrdinaryProfileUpdate() {
+
+                Registration existing = new Registration();
+                existing.setActive(false);
+
+                Registration updated = new Registration();
+                updated.setActive(true);
+
+                when(registrationRepository.findByTripIdAndTravelerNumber(
+                                "trip123", 1047))
+                                .thenReturn(Optional.of(existing));
+
+                when(registrationRepository.save(any(Registration.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
+
+                Registration saved = registrationService.updateRegistration(
+                                "trip123", 1047, updated).orElseThrow();
+
+                assertFalse(saved.isActive());
+        }
+
+        @Test
+        void shouldRejectAddingGuestToInactiveRegistration() {
+
+                Registration existing = new Registration();
+                existing.setActive(false);
+
+                Registration updated = new Registration();
+                updated.setActive(false);
+                updated.setBringingGuest(true);
+                updated.setGuest(new Guest());
+
+                when(registrationRepository.findByTripIdAndTravelerNumber(
+                                "trip123", 1047))
+                                .thenReturn(Optional.of(existing));
+
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> registrationService.updateRegistration(
+                                                "trip123", 1047, updated));
+
+                verify(registrationRepository, never())
+                                .save(any(Registration.class));
+        }
+
+        @Test
+        void shouldAllowOrdinaryProfileEditForInactiveRegistration() {
+
+                Registration existing = new Registration();
+                existing.setActive(false);
+                existing.setFirstName("Robert");
+
+                Registration updated = new Registration();
+                updated.setFirstName("Bob");
+
+                when(registrationRepository.findByTripIdAndTravelerNumber(
+                                "trip123", 1047))
+                                .thenReturn(Optional.of(existing));
+
+                when(registrationRepository.save(any(Registration.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
+
+                Registration saved = registrationService.updateRegistration(
+                                "trip123", 1047, updated).orElseThrow();
+
+                assertEquals("Bob", saved.getFirstName());
+                assertFalse(saved.isActive());
+        }
+
+        // =====================================================
+        // ACTIVE REGISTRATION COUNTING TESTS
+        // =====================================================
+
+        @Test
+        void shouldExcludeInactiveRegistrationsFromTravelerCount() {
+
+                Registration activeSolo = new Registration();
+
+                Registration activeWithGuest = new Registration();
+                activeWithGuest.setBringingGuest(true);
+                activeWithGuest.setGuest(new Guest());
+
+                Registration inactive = new Registration();
+                inactive.setActive(false);
+
+                when(registrationRepository.findByTripId("trip123"))
+                                .thenReturn(List.of(
+                                                activeSolo,
+                                                activeWithGuest,
+                                                inactive));
+
+                assertEquals(
+                                3L,
+                                registrationService.countTravelersByTripId("trip123"));
+        }
+
+        @Test
+        void shouldReturnZeroTravelersWhenAllRegistrationsAreInactive() {
+
+                Registration first = new Registration();
+                first.setActive(false);
+
+                Registration second = new Registration();
+                second.setActive(false);
+
+                when(registrationRepository.findByTripId("trip123"))
+                                .thenReturn(List.of(first, second));
+
+                assertEquals(
+                                0L,
+                                registrationService.countTravelersByTripId("trip123"));
+        }
+
+        @Test
+        void shouldExcludeInactiveRegistrationsFromRegistrationCount() {
+
+                Registration activeSolo = new Registration();
+
+                Registration activeWithGuest = new Registration();
+                activeWithGuest.setBringingGuest(true);
+                activeWithGuest.setGuest(new Guest());
+
+                Registration inactive = new Registration();
+                inactive.setActive(false);
+
+                when(registrationRepository.findByTripId("trip123"))
+                                .thenReturn(List.of(
+                                                activeSolo,
+                                                activeWithGuest,
+                                                inactive));
+
+                assertEquals(
+                                2L,
+                                registrationService.countRegistrationsByTripId("trip123"));
+        }
+
+        @Test
+        void shouldReturnZeroRegistrationsWhenAllAreInactive() {
+
+                Registration first = new Registration();
+                first.setActive(false);
+
+                Registration second = new Registration();
+                second.setActive(false);
+
+                when(registrationRepository.findByTripId("trip123"))
+                                .thenReturn(List.of(first, second));
+
+                assertEquals(
+                                0L,
+                                registrationService.countRegistrationsByTripId("trip123"));
+        }
+
+        @Test
+        void shouldReturnZeroRegistrationsWhenTripHasNoRegistrations() {
+
+                when(registrationRepository.findByTripId("trip123"))
+                                .thenReturn(List.of());
+
+                assertEquals(
+                                0L,
+                                registrationService.countRegistrationsByTripId("trip123"));
+        }
+
 }
