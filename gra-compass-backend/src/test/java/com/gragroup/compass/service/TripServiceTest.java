@@ -145,4 +145,25 @@ class TripServiceTest {
 
         verify(tripRepository).deleteById("trip123");
     }
+
+    @Test
+    void updatesTripWithoutChangingImageKey() {
+        Trip existingTrip = new Trip();
+        existingTrip.setId("trip123");
+        existingTrip.setImageKey("image123.jpg");
+
+        UpdateTripRequest request = new UpdateTripRequest();
+        request.setName("Updated Trip");
+        request.setDestination("Orlando, Florida");
+
+        when(tripRepository.save(existingTrip))
+                .thenReturn(existingTrip);
+
+        Trip result = tripService.updateTrip(existingTrip, request);
+
+        assertEquals("Updated Trip", result.getName());
+        assertEquals("image123.jpg", result.getImageKey());
+
+        verify(tripRepository).save(existingTrip);
+    }
 }

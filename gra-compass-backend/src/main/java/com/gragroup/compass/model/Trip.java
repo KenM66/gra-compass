@@ -19,6 +19,7 @@ public class Trip {
 
     private String name;
     private String destination;
+    private String imageKey;
     private LocalDate startDate;
     private LocalDate endDate;
 

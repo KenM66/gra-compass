@@ -373,4 +373,51 @@ class TripControllerTest {
                                 org.mockito.Mockito.never())
                                 .createTrip(org.mockito.ArgumentMatchers.any(CreateTripRequest.class));
         }
+
+        @Test
+        void returnsImageUrlWhenTripHasImage() throws Exception {
+                Trip trip = new Trip();
+                trip.setId("trip123");
+                trip.setImageKey("image123.jpg");
+
+                when(tripService.getTripById("trip123"))
+                                .thenReturn(Optional.of(trip));
+
+                mockMvc.perform(get("/api/trips/trip123"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.imageUrl")
+                                                .value("/api/trips/trip123/image?v=image123.jpg"));
+        }
+
+        @Test
+        void returnsNoImageUrlWhenTripHasNoImage() throws Exception {
+                Trip trip = new Trip();
+                trip.setId("trip123");
+
+                when(tripService.getTripById("trip123"))
+                                .thenReturn(Optional.of(trip));
+
+                mockMvc.perform(get("/api/trips/trip123"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.imageUrl").doesNotExist());
+        }
+
+        @Test
+        void returnsImageUrlsInTripList() throws Exception {
+                Trip tripWithImage = new Trip();
+                tripWithImage.setId("trip123");
+                tripWithImage.setImageKey("image123.jpg");
+
+                Trip tripWithoutImage = new Trip();
+                tripWithoutImage.setId("trip456");
+
+                when(tripService.getAllTrips())
+                                .thenReturn(List.of(tripWithImage, tripWithoutImage));
+
+                mockMvc.perform(get("/api/trips"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$[0].imageUrl")
+                                                .value("/api/trips/trip123/image?v=image123.jpg"))
+                                .andExpect(jsonPath("$[1].imageUrl").doesNotExist());
+        }
 }
