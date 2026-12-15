@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import "../styles/TripCard.css";
+import { resolveImageUrl } from "../config/api";
 
 const TripCard = ({
   tripId,
@@ -9,7 +10,7 @@ const TripCard = ({
   endDate,
   registrationCount,
   travelerCount,
-  imagePreview,
+  imageUrl,
 }) => {
   const navigate = useNavigate();
   const formatDateForDisplay = (dateValue) => {
@@ -31,9 +32,12 @@ const TripCard = ({
   return (
     <div className="trip-card">
       <div className="trip-card-image">
-        {imagePreview ? <img src={imagePreview} alt={name} /> : "Trip Image"}
+        {imageUrl ? (
+          <img src={resolveImageUrl(imageUrl)} alt={name} />
+        ) : (
+          "Trip Image"
+        )}
       </div>
-
       <div className="trip-card-content">
         <h3>{name}</h3>
 

@@ -62,7 +62,7 @@ const Dashboard = ({ trips }) => {
                 endDate={trip.endDate}
                 registrationCount={registrationCount}
                 travelerCount={travelerCount}
-                imagePreview={trip.imagePreview}
+                imageUrl={trip.imageUrl}
               />
             );
           })}
