@@ -328,28 +328,36 @@ class TripControllerTest {
 
         @Test
         void deletesTrip() throws Exception {
-                Trip existingTrip = new Trip();
-                existingTrip.setId("trip123");
 
-                when(tripService.getTripById("trip123"))
-                                .thenReturn(Optional.of(existingTrip));
+                when(tripService.deleteTrip("trip123"))
+                                .thenReturn(true);
 
                 mockMvc.perform(delete("/api/trips/trip123"))
                                 .andExpect(status().isNoContent());
 
-                org.mockito.Mockito.verify(tripService).deleteTrip("trip123");
+                org.mockito.Mockito.verify(tripService)
+                                .deleteTrip("trip123");
+
+                org.mockito.Mockito.verify(
+                                tripService, org.mockito.Mockito.never())
+                                .getTripById("trip123");
         }
 
         @Test
         void returnsNotFoundWhenDeletingMissingTrip() throws Exception {
-                when(tripService.getTripById("missing"))
-                                .thenReturn(Optional.empty());
+
+                when(tripService.deleteTrip("missing"))
+                                .thenReturn(false);
 
                 mockMvc.perform(delete("/api/trips/missing"))
                                 .andExpect(status().isNotFound());
 
-                org.mockito.Mockito.verify(tripService, org.mockito.Mockito.never())
+                org.mockito.Mockito.verify(tripService)
                                 .deleteTrip("missing");
+
+                org.mockito.Mockito.verify(
+                                tripService, org.mockito.Mockito.never())
+                                .getTripById("missing");
         }
 
         @Test

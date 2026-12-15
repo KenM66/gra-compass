@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import tripsData from "../data/mockTrips";
+import { API_BASE_URL } from "../config/api";
 
 export const fetchTrips = createAsyncThunk("trips/fetchTrips", async () => {
   const response = await fetch("http://localhost:8080/api/trips");
@@ -82,6 +83,55 @@ export const resumeRegistrations = createAsyncThunk(
   },
 );
 
+export const uploadTripImage = createAsyncThunk(
+  "trips/uploadTripImage",
+  async ({ id, file }, { rejectWithValue }) => {
+    const formData = new FormData();
+
+    formData.append("image", file);
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/trips/${id}/image`,
+      {
+        method: "PUT",
+        body: formData,
+      },
+    );
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => null);
+
+      return rejectWithValue(
+        error?.message || "Failed to upload trip image.",
+      );
+    }
+
+    return response.json();
+  },
+);
+
+export const removeTripImage = createAsyncThunk(
+  "trips/removeTripImage",
+  async (id, { rejectWithValue }) => {
+    const response = await fetch(
+      `${API_BASE_URL}/api/trips/${id}/image`,
+      {
+        method: "DELETE",
+      },
+    );
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => null);
+
+      return rejectWithValue(
+        error?.message || "Failed to remove trip image.",
+      );
+    }
+
+    return response.json();
+  },
+);
+
 const initialState = {
   items: tripsData,
   status: "idle",
@@ -154,6 +204,24 @@ const tripsSlice = createSlice({
 
         if (index !== -1) {
           state.items[index] = updatedTrip;
+        }
+      })
+      .addCase(uploadTripImage.fulfilled, (state, action) => {
+        const trip = state.items.find(
+          (trip) => trip.id === action.payload.id,
+        );
+
+        if (trip) {
+          trip.imageUrl = action.payload.imageUrl ?? null;
+        }
+      })
+      .addCase(removeTripImage.fulfilled, (state, action) => {
+        const trip = state.items.find(
+          (trip) => trip.id === action.payload.id,
+        );
+
+        if (trip) {
+          trip.imageUrl = null;
         }
       });
   },
