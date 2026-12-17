@@ -1,0 +1,68 @@
+.trip-image-manager {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.trip-image-manager>label {
+    flex: 0 0 120px;
+    font-weight: 600;
+}
+
+.trip-image-manager-content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+}
+
+.trip-image-manager-preview {
+    width: 320px;
+    max-width: 100%;
+    height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #e9f3e9;
+    color: #2f7d32;
+    border: 1px solid #b8cbb8;
+    border-radius: 8px;
+    overflow: hidden;
+    font-weight: 600;
+}
+
+.trip-image-manager-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.trip-image-manager-content small {
+    color: #666;
+}
+
+.trip-image-manager-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.trip-image-manager button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.trip-image-error {
+    color: #c62828;
+    font-weight: 600;
+    margin: 0;
+}
+
+.trip-image-success {
+    color: #2f7d32;
+    font-weight: 600;
+    margin: 0;
+}

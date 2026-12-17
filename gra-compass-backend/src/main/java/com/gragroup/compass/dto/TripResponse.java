@@ -15,6 +15,7 @@ public class TripResponse {
     private String id;
 
     private String name;
+    private String imageUrl;
     private String destination;
 
     private LocalDate startDate;
@@ -34,6 +35,10 @@ public class TripResponse {
         response.setId(trip.getId());
         response.setName(trip.getName());
         response.setDestination(trip.getDestination());
+        if (trip.getImageKey() != null) {
+            response.setImageUrl(
+                    "/api/trips/" + trip.getId() + "/image?v=" + trip.getImageKey());
+        }
         response.setStartDate(trip.getStartDate());
         response.setEndDate(trip.getEndDate());
         response.setRegistrationCapacity(trip.getRegistrationCapacity());

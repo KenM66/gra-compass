@@ -109,11 +109,10 @@ public class TripController {
 
         @DeleteMapping("/{id}")
         public ResponseEntity<Void> deleteTrip(@PathVariable String id) {
-                if (tripService.getTripById(id).isEmpty()) {
+
+                if (!tripService.deleteTrip(id)) {
                         return ResponseEntity.notFound().build();
                 }
-
-                tripService.deleteTrip(id);
 
                 return ResponseEntity.noContent().build();
         }

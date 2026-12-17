@@ -10,7 +10,11 @@ const Navbar = ({ setIsAuthenticated }) => {
 
   return (
     <nav className="navbar">
-      <Link to="/" className="navbar-brand">
+      <Link
+        to="/"
+        className="navbar-brand"
+        aria-label="GRA Compass"
+      >
         <img src={logo} alt="The GRA Group" className="navbar-logo" />
         <span>GRA Compass</span>
       </Link>

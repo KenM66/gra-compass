@@ -8,7 +8,6 @@ import RegistrationList from "../components/RegistrationList";
 import { useDispatch, useSelector } from "react-redux";
 import {
   fetchTrips,
-  updateTrip,
   saveTrip,
   pauseRegistrations,
   resumeRegistrations,
@@ -16,6 +15,7 @@ import {
 import { fetchRegistrationsByTrip } from "../store/registrationsSlice";
 import { selectActiveRegistrationsByTrip } from "../store/registrationSelectors";
 import { fetchActivities } from "../store/activitiesSlice";
+import TripImageManager from "../components/TripImageManager";
 
 const TripManagement = () => {
   const { tripId } = useParams();
@@ -155,9 +155,7 @@ const TripManagement = () => {
   const [editEndDate, setEditEndDate] = useState(
     formatDateForInput(trip?.endDate),
   );
-  const [editImagePreview, setEditImagePreview] = useState(
-    trip?.imagePreview || "",
-  );
+
 
   const [isEditingTrip, setIsEditingTrip] = useState(false);
   const [savedField, setSavedField] = useState("");
@@ -322,23 +320,6 @@ const TripManagement = () => {
     );
 
     showSavedFeedback("endDate");
-  };
-  const handleSaveTripImage = () => {
-    if (!editImagePreview) {
-      alert("Please select an image.");
-      return;
-    }
-
-    dispatch(
-      updateTrip({
-        id: Number(tripId),
-        changes: {
-          imagePreview: editImagePreview,
-        },
-      }),
-    );
-
-    showSavedFeedback("image");
   };
 
   const [newType, setNewType] = useState("");
@@ -667,10 +648,10 @@ const TripManagement = () => {
     const updatedSelections = selections.map((selection) =>
       selection.id === selectionId
         ? {
-            ...selection,
-            type: selectionType.trim(),
-            name: selectionName.trim(),
-          }
+          ...selection,
+          type: selectionType.trim(),
+          name: selectionName.trim(),
+        }
         : selection,
     );
 
@@ -820,36 +801,11 @@ const TripManagement = () => {
               Save
             </button>
           </div>
-          <div className="trip-details-edit">
-            <label htmlFor="editTripImage">Trip Image</label>
-
-            <input
-              id="editTripImage"
-              type="file"
-              accept="image/*"
-              onChange={(event) => {
-                const file = event.target.files[0];
-
-                if (file) {
-                  setEditImagePreview(URL.createObjectURL(file));
-                }
-              }}
-            />
-            {editImagePreview && (
-              <img
-                src={editImagePreview}
-                alt="Trip preview"
-                className="trip-image-preview"
-              />
-            )}
-            <button
-              type="button"
-              onClick={handleSaveTripImage}
-              disabled={savedField === "image"}
-            >
-              Save
-            </button>
-          </div>
+          <TripImageManager
+            key={trip.id}
+            tripId={trip.id}
+            imageUrl={trip.imageUrl}
+          />
           <button type="button" onClick={() => setIsEditingTrip(false)}>
             Done Editing
           </button>
