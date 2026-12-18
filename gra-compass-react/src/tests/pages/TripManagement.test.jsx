@@ -65,6 +65,21 @@ const activitiesWithReservations = (reservedCount) =>
     })),
   }));
 
+const newManualRegistration = {
+  id: "new-registration",
+  tripId: "1",
+  travelerNumber: 1004,
+  firstName: "Add",
+  lastName: "Info",
+  isActive: true,
+  bringingGuest: false,
+  guest: null,
+  activities: [],
+};
+
+const registrationCreationUrl =
+  "http://localhost:8080/api/trips/1/registrations";
+
 const renderTripManagement = ({
   testTrips = [trip],
   testRegistrationsByTrip = registrationsByTrip,
@@ -75,6 +90,8 @@ const renderTripManagement = ({
   sessionUpdateGate = null,
   activityDeleteStatus = 204,
   activityDeleteGate = null,
+  registrationCreationStatus = 201,
+  registrationCreationGate = null,
 } = {}) => {
   let savedActivities = structuredClone(testActivities);
   vi.stubGlobal(
@@ -87,6 +104,29 @@ const renderTripManagement = ({
           ok: true,
           json: () => Promise.resolve(testTrips),
         });
+      }
+      if (requestUrl.endsWith("/registrations") && options?.method === "POST") {
+        const completeCreation = () => {
+          if (registrationCreationStatus >= 400) {
+            return {
+              ok: false,
+              status: registrationCreationStatus,
+              json: async () => ({
+                message: "Unable to create registration.",
+              }),
+            };
+          }
+
+          return {
+            ok: true,
+            status: registrationCreationStatus,
+            json: async () => newManualRegistration,
+          };
+        };
+
+        return registrationCreationGate
+          ? registrationCreationGate.then(completeCreation)
+          : Promise.resolve(completeCreation());
       }
 
       if (requestUrl.endsWith("/registrations")) {
@@ -280,6 +320,10 @@ const renderTripManagement = ({
             path="/trips/:tripId/manage"
             element={<TripManagement trips={testTrips} />}
           />
+          <Route
+            path="/trips/1/registrations/1004"
+            element={<h1>New Traveler Registration Details</h1>}
+          />
         </Routes>
       </MemoryRouter>
     </Provider>,
@@ -334,6 +378,103 @@ const getActivityCard = (name) =>
   screen.getByText(name).closest(".selection-card");
 
 describe("TripManagement", () => {
+  test("creates a new traveler and navigates to registration details", async () => {
+    const user = userEvent.setup();
+
+    const { store } = renderTripManagement({
+      initialEntry: "/trips/1/manage?tab=registrations",
+    });
+
+    await user.click(screen.getByRole("button", { name: "New Traveler" }));
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "New Traveler Registration Details",
+      }),
+    ).toBeInTheDocument();
+
+    expect(fetch).toHaveBeenCalledWith(registrationCreationUrl, {
+      method: "POST",
+    });
+
+    expect(store.getState().registrations.byTrip[1]).toContainEqual(
+      newManualRegistration,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "New Traveler" }),
+    ).not.toBeInTheDocument();
+  });
+
+  test("prevents duplicate traveler creation while the request is pending", async () => {
+    const user = userEvent.setup();
+
+    let completeRequest;
+
+    const registrationCreationGate = new Promise((resolve) => {
+      completeRequest = resolve;
+    });
+
+    renderTripManagement({
+      registrationCreationGate,
+      initialEntry: "/trips/1/manage?tab=registrations",
+    });
+
+    try {
+      await user.click(screen.getByRole("button", { name: "New Traveler" }));
+
+      const creatingButton = screen.getByRole("button", {
+        name: "Creating Traveler...",
+      });
+
+      expect(creatingButton).toBeDisabled();
+
+      await user.click(creatingButton);
+      await user.click(creatingButton);
+
+      const postRequests = fetch.mock.calls.filter(
+        ([url, options]) =>
+          url === registrationCreationUrl && options?.method === "POST",
+      );
+
+      expect(postRequests).toHaveLength(1);
+
+      completeRequest();
+
+      expect(
+        await screen.findByRole("heading", {
+          name: "New Traveler Registration Details",
+        }),
+      ).toBeInTheDocument();
+    } finally {
+      completeRequest();
+    }
+  });
+
+  test("displays a creation error and re-enables the New Traveler button", async () => {
+    const user = userEvent.setup();
+
+    const { store } = renderTripManagement({
+      registrationCreationStatus: 409,
+      initialEntry: "/trips/1/manage?tab=registrations",
+    });
+
+    await user.click(screen.getByRole("button", { name: "New Traveler" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unable to create registration.",
+    );
+
+    expect(screen.getByRole("button", { name: "New Traveler" })).toBeEnabled();
+
+    expect(
+      screen.queryByRole("heading", {
+        name: "New Traveler Registration Details",
+      }),
+    ).not.toBeInTheDocument();
+
+    expect(store.getState().registrations.byTrip[1]).toEqual([]);
+  });
   test("displays only active registrations in the registration summary", () => {
     renderTripManagement({
       testRegistrationsByTrip: mixedRegistrationsByTrip,

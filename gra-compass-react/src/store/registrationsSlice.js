@@ -18,6 +18,32 @@ export const fetchRegistrationsByTrip = createAsyncThunk(
   },
 );
 
+export const createRegistration = createAsyncThunk(
+  "registrations/createRegistration",
+  async (tripId) => {
+    const response = await fetch(
+      `http://localhost:8080/api/trips/${tripId}/registrations`,
+      {
+        method: "POST",
+      },
+    );
+
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => null);
+
+      throw new Error(
+        errorBody?.message ||
+          `Failed to create registration (${response.status})`,
+      );
+    }
+
+    return {
+      tripId,
+      registration: await response.json(),
+    };
+  },
+);
+
 export const updateRegistration = createAsyncThunk(
   "registrations/updateRegistration",
   async ({ tripId, travelerNumber, registration }) => {
@@ -256,6 +282,23 @@ const registrationsSlice = createSlice({
       .addCase(fetchRegistrationsByTrip.rejected, (state, action) => {
         state.status = "failed";
         state.error = action.error.message;
+      })
+      .addCase(createRegistration.fulfilled, (state, action) => {
+        const { tripId, registration } = action.payload;
+
+        if (!state.byTrip[tripId]) {
+          state.byTrip[tripId] = [];
+        }
+
+        const registrations = state.byTrip[tripId];
+
+        if (
+          !registrations.some(
+            (item) => item.travelerNumber === registration.travelerNumber,
+          )
+        ) {
+          registrations.push(registration);
+        }
       })
       .addMatcher(
         (action) =>
