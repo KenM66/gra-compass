@@ -14,6 +14,8 @@ import com.gragroup.compass.service.RegistrationActivationService;
 import org.springframework.dao.DataAccessException;
 import com.mongodb.MongoException;
 import java.util.Map;
+import com.gragroup.compass.service.RegistrationCreationService;
+import java.net.URI;
 
 @CrossOrigin(origins = "http://localhost:5173")
 @RestController
@@ -24,17 +26,44 @@ public class RegistrationController {
     private final GuestActivityReservationRetryService guestActivityReservationRetryService;
     private final TravelerActivityReservationRetryService travelerActivityReservationRetryService;
     private final RegistrationActivationService registrationActivationService;
+    private final RegistrationCreationService registrationCreationService;
 
     public RegistrationController(
             RegistrationService registrationService,
             GuestActivityReservationRetryService guestActivityReservationRetryService,
             TravelerActivityReservationRetryService travelerActivityReservationRetryService,
-            RegistrationActivationService registrationActivationService) {
+            RegistrationActivationService registrationActivationService,
+            RegistrationCreationService registrationCreationService) {
 
         this.registrationService = registrationService;
         this.guestActivityReservationRetryService = guestActivityReservationRetryService;
         this.travelerActivityReservationRetryService = travelerActivityReservationRetryService;
         this.registrationActivationService = registrationActivationService;
+        this.registrationCreationService = registrationCreationService;
+    }
+
+    @PostMapping
+    public ResponseEntity<?> createRegistration(
+            @PathVariable String tripId) {
+
+        try {
+            Registration registration = registrationCreationService.createManualRegistration(tripId);
+
+            URI location = URI.create(
+                    "/api/trips/" + tripId
+                            + "/registrations/"
+                            + registration.getTravelerNumber());
+
+            return ResponseEntity.created(location)
+                    .body(registration);
+
+        } catch (NoSuchElementException exception) {
+            return ResponseEntity.notFound().build();
+
+        } catch (IllegalStateException exception) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("message", exception.getMessage()));
+        }
     }
 
     @GetMapping

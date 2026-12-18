@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import "../styles/TripManagement.css";
 import SelectionCard from "../components/SelectionCard";
 import RegistrationSummary from "../components/RegistrationSummary";
@@ -12,7 +12,10 @@ import {
   pauseRegistrations,
   resumeRegistrations,
 } from "../store/tripsSlice";
-import { fetchRegistrationsByTrip } from "../store/registrationsSlice";
+import {
+  fetchRegistrationsByTrip,
+  createRegistration,
+} from "../store/registrationsSlice";
 import { selectActiveRegistrationsByTrip } from "../store/registrationSelectors";
 import { fetchActivities } from "../store/activitiesSlice";
 import TripImageManager from "../components/TripImageManager";
@@ -20,6 +23,9 @@ import TripImageManager from "../components/TripImageManager";
 const TripManagement = () => {
   const { tripId } = useParams();
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const [isCreatingTraveler, setIsCreatingTraveler] = useState(false);
+  const [creationError, setCreationError] = useState("");
 
   const trip = useSelector((state) =>
     state.trips.items.find((trip) => String(trip.id) === tripId),
@@ -155,7 +161,6 @@ const TripManagement = () => {
   const [editEndDate, setEditEndDate] = useState(
     formatDateForInput(trip?.endDate),
   );
-
 
   const [isEditingTrip, setIsEditingTrip] = useState(false);
   const [savedField, setSavedField] = useState("");
@@ -337,6 +342,29 @@ const TripManagement = () => {
       </main>
     );
   }
+
+  const handleCreateTraveler = async () => {
+    if (isCreatingTraveler) {
+      return;
+    }
+
+    setIsCreatingTraveler(true);
+    setCreationError("");
+
+    try {
+      const { registration } = await dispatch(
+        createRegistration(tripId),
+      ).unwrap();
+
+      dispatch(fetchTrips());
+
+      navigate(`/trips/${tripId}/registrations/${registration.travelerNumber}`);
+    } catch (error) {
+      setCreationError(error.message || "Failed to create traveler.");
+
+      setIsCreatingTraveler(false);
+    }
+  };
 
   const handleAddSelection = async () => {
     if (
@@ -648,10 +676,10 @@ const TripManagement = () => {
     const updatedSelections = selections.map((selection) =>
       selection.id === selectionId
         ? {
-          ...selection,
-          type: selectionType.trim(),
-          name: selectionName.trim(),
-        }
+            ...selection,
+            type: selectionType.trim(),
+            name: selectionName.trim(),
+          }
         : selection,
     );
 
@@ -877,6 +905,17 @@ const TripManagement = () => {
       {activeTab === "registrations" && (
         <section className="trip-management-registrations">
           <h2>Registrations</h2>
+
+          <button
+            type="button"
+            onClick={handleCreateTraveler}
+            disabled={isCreatingTraveler}
+            style={{ marginBottom: "16px" }}
+          >
+            {isCreatingTraveler ? "Creating Traveler..." : "New Traveler"}
+          </button>
+
+          {creationError && <p role="alert">{creationError}</p>}
 
           <RegistrationList tripId={tripId} registrations={tripRegistrations} />
         </section>

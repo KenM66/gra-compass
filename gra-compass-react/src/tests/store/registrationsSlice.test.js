@@ -6,6 +6,7 @@ import registrationsReducer, {
   switchGuestActivitySession,
   deactivateTraveler,
   reactivateTraveler,
+  createRegistration,
 } from "../../store/registrationsSlice";
 
 const TRIP_ID = "trip123";
@@ -135,6 +136,101 @@ afterEach(() => {
 });
 
 describe("registrationsSlice", () => {
+  describe("createRegistration", () => {
+    const newRegistration = {
+      id: "new-registration",
+      tripId: TRIP_ID,
+      travelerNumber: 1048,
+      firstName: "Add",
+      lastName: "Info",
+      isActive: true,
+      bringingGuest: false,
+      guest: null,
+      activities: [],
+    };
+
+    it("calls the manual registration creation endpoint", async () => {
+      const store = createTestStore();
+
+      mockSuccessfulResponse(newRegistration);
+
+      const result = await store.dispatch(createRegistration(TRIP_ID)).unwrap();
+
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      expect(fetch).toHaveBeenCalledWith(
+        `http://localhost:8080/api/trips/${TRIP_ID}/registrations`,
+        {
+          method: "POST",
+        },
+      );
+
+      expect(result).toEqual({
+        tripId: TRIP_ID,
+        registration: newRegistration,
+      });
+    });
+
+    it("adds the new registration while preserving existing registrations", async () => {
+      const store = createTestStore();
+
+      mockSuccessfulResponse(newRegistration);
+
+      await store.dispatch(createRegistration(TRIP_ID)).unwrap();
+
+      expect(store.getState().registrations.byTrip[TRIP_ID]).toEqual([
+        originalRegistration,
+        newRegistration,
+      ]);
+    });
+
+    it("initializes the registration list for a new trip", async () => {
+      const store = configureStore({
+        reducer: {
+          registrations: registrationsReducer,
+        },
+        preloadedState: {
+          registrations: {
+            byTrip: {},
+            status: "idle",
+            error: null,
+          },
+        },
+      });
+
+      mockSuccessfulResponse(newRegistration);
+
+      await store.dispatch(createRegistration(TRIP_ID)).unwrap();
+
+      expect(store.getState().registrations.byTrip[TRIP_ID]).toEqual([
+        newRegistration,
+      ]);
+    });
+
+    it("preserves existing registrations when creation fails", async () => {
+      const store = createTestStore();
+
+      const message =
+        "Unable to assign a unique traveler number. Please retry.";
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: false,
+          status: 409,
+          json: async () => ({ message }),
+        }),
+      );
+
+      await expect(
+        store.dispatch(createRegistration(TRIP_ID)).unwrap(),
+      ).rejects.toMatchObject({ message });
+
+      expect(store.getState().registrations.byTrip[TRIP_ID]).toEqual([
+        originalRegistration,
+      ]);
+    });
+  });
   describe("switchTravelerActivitySession", () => {
     it("calls the atomic traveler session switching endpoint", async () => {
       const store = createTestStore();

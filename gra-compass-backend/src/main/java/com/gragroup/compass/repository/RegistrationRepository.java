@@ -6,7 +6,8 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 import java.util.List;
 import java.util.Optional;
 
-public interface RegistrationRepository extends MongoRepository<Registration, String> {
+public interface RegistrationRepository
+        extends MongoRepository<Registration, String> {
 
     List<Registration> findByTripId(String tripId);
 
@@ -15,4 +16,7 @@ public interface RegistrationRepository extends MongoRepository<Registration, St
     Optional<Registration> findByTripIdAndTravelerNumber(
             String tripId,
             int travelerNumber);
+
+    Optional<Registration> findFirstByTripIdOrderByTravelerNumberDesc(
+            String tripId);
 }

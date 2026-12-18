@@ -37,6 +37,10 @@ import com.mongodb.MongoException;
 import jakarta.servlet.ServletException;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import com.gragroup.compass.service.RegistrationCreationService;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 @WebMvcTest(RegistrationController.class)
 class RegistrationControllerTest {
@@ -55,6 +59,8 @@ class RegistrationControllerTest {
 
         @MockitoBean
         private RegistrationActivationService registrationActivationService;
+        @MockitoBean
+        private RegistrationCreationService registrationCreationService;
 
         @Test
         void updatesRegistration() throws Exception {
@@ -976,5 +982,79 @@ class RegistrationControllerTest {
 
                 verify(registrationActivationService)
                                 .deactivateTraveler("trip123", 1047);
+        }
+
+        // =====================================================
+        // MANUAL REGISTRATION CREATION TESTS
+        // =====================================================
+
+        @Test
+        void shouldCreateManualRegistration() throws Exception {
+
+                Registration registration = new Registration();
+
+                registration.setId("registration123");
+                registration.setTripId("trip123");
+                registration.setTravelerNumber(1001);
+                registration.setFirstName("Add");
+                registration.setLastName("Info");
+                registration.setEmail("addinfo@newtraveler.com");
+                registration.setPhone("555-555-5555");
+                registration.setDateOfBirth(LocalDate.of(1999, 9, 9));
+                registration.setActive(true);
+
+                when(registrationCreationService.createManualRegistration("trip123"))
+                                .thenReturn(registration);
+
+                mockMvc.perform(post("/api/trips/trip123/registrations"))
+                                .andExpect(status().isCreated())
+                                .andExpect(header().string(
+                                                "Location",
+                                                "/api/trips/trip123/registrations/1001"))
+                                .andExpect(jsonPath("$.id").value("registration123"))
+                                .andExpect(jsonPath("$.tripId").value("trip123"))
+                                .andExpect(jsonPath("$.travelerNumber").value(1001))
+                                .andExpect(jsonPath("$.firstName").value("Add"))
+                                .andExpect(jsonPath("$.lastName").value("Info"))
+                                .andExpect(jsonPath("$.email").value("addinfo@newtraveler.com"))
+                                .andExpect(jsonPath("$.phone").value("555-555-5555"))
+                                .andExpect(jsonPath("$.dateOfBirth").value("1999-09-09"))
+                                .andExpect(jsonPath("$.isActive").value(true));
+
+                verify(registrationCreationService)
+                                .createManualRegistration("trip123");
+
+                verifyNoInteractions(registrationService);
+        }
+
+        @Test
+        void shouldReturnNotFoundWhenCreatingRegistrationForMissingTrip()
+                        throws Exception {
+
+                when(registrationCreationService.createManualRegistration("missingTrip"))
+                                .thenThrow(new NoSuchElementException("Trip not found."));
+
+                mockMvc.perform(post("/api/trips/missingTrip/registrations"))
+                                .andExpect(status().isNotFound());
+
+                verify(registrationCreationService)
+                                .createManualRegistration("missingTrip");
+        }
+
+        @Test
+        void shouldReturnConflictWhenTravelerNumberCannotBeAssigned()
+                        throws Exception {
+
+                String message = "Unable to assign a unique traveler number. Please retry.";
+
+                when(registrationCreationService.createManualRegistration("trip123"))
+                                .thenThrow(new IllegalStateException(message));
+
+                mockMvc.perform(post("/api/trips/trip123/registrations"))
+                                .andExpect(status().isConflict())
+                                .andExpect(jsonPath("$.message").value(message));
+
+                verify(registrationCreationService)
+                                .createManualRegistration("trip123");
         }
 }
