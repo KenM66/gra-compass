@@ -1,11 +1,15 @@
 package com.gragroup.compass.dto;
 
 import com.gragroup.compass.model.Trip;
+import com.gragroup.compass.model.customfield.CustomField;
+
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 @Getter
 @Setter
@@ -28,6 +32,7 @@ public class TripResponse {
 
     private LocalDate registrationCloseDate;
     private boolean registrationsPaused;
+    private List<CustomField> customFields = new ArrayList<>();
 
     public static TripResponse from(Trip trip) {
         TripResponse response = new TripResponse();
@@ -45,7 +50,10 @@ public class TripResponse {
         response.setTravelerCapacity(trip.getTravelerCapacity());
         response.setRegistrationCloseDate(trip.getRegistrationCloseDate());
         response.setRegistrationsPaused(trip.isRegistrationsPaused());
-
+        response.setCustomFields(
+                trip.getCustomFields() == null
+                        ? new ArrayList<>()
+                        : new ArrayList<>(trip.getCustomFields()));
         return response;
     }
 }

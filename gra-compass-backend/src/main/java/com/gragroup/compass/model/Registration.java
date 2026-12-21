@@ -15,17 +15,14 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
 
-
+import com.gragroup.compass.model.customfield.CustomFieldAnswer;
+import java.util.ArrayList;
 
 @Getter
 @Setter
 @NoArgsConstructor
 @Document(collection = "registrations")
-@CompoundIndex(
-        name = "unique_trip_traveler_number",
-        def = "{'tripId': 1, 'travelerNumber': 1}",
-        unique = true
-)
+@CompoundIndex(name = "unique_trip_traveler_number", def = "{'tripId': 1, 'travelerNumber': 1}", unique = true)
 
 public class Registration {
 
@@ -68,6 +65,7 @@ public class Registration {
     private String dietaryRequirements;
 
     private List<ActivitySelection> activities;
+    private List<CustomFieldAnswer> customFieldAnswers = new ArrayList<>();
 
     private String role;
 }

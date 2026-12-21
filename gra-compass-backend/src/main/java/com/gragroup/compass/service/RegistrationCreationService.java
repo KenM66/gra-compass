@@ -119,6 +119,7 @@ public class RegistrationCreationService {
 
         registration.setActivities(new ArrayList<>());
         registration.setRole("");
+        registration.setCustomFieldAnswers(new ArrayList<>());
 
         return registration;
     }

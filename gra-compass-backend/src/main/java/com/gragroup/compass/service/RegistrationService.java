@@ -119,11 +119,23 @@ public class RegistrationService {
                                         existingRegistration.setSex(updatedRegistration.getSex());
 
                                         existingRegistration.setBringingGuest(updatedRegistration.isBringingGuest());
-                                        if (updatedRegistration.getGuest() != null
-                                                        && existingRegistration.getGuest() != null) {
+                                        if (updatedRegistration.getGuest() != null) {
 
-                                                updatedRegistration.getGuest().setActivities(
-                                                                existingRegistration.getGuest().getActivities());
+                                                if (existingRegistration.getGuest() != null) {
+
+                                                        updatedRegistration.getGuest().setActivities(
+                                                                        existingRegistration.getGuest()
+                                                                                        .getActivities());
+
+                                                        updatedRegistration.getGuest().setCustomFieldAnswers(
+                                                                        existingRegistration.getGuest()
+                                                                                        .getCustomFieldAnswers());
+
+                                                } else {
+
+                                                        updatedRegistration.getGuest().setCustomFieldAnswers(
+                                                                        new java.util.ArrayList<>());
+                                                }
                                         }
 
                                         existingRegistration.setGuest(updatedRegistration.getGuest());

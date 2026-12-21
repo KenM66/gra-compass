@@ -1,5 +1,9 @@
 package com.gragroup.compass.model;
 
+import com.gragroup.compass.model.customfield.CustomField;
+import java.util.ArrayList;
+import java.util.List;
+
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -28,4 +32,6 @@ public class Trip {
 
     private LocalDate registrationCloseDate;
     private boolean registrationsPaused;
+    private List<CustomField> customFields = new ArrayList<>();
+    private long customFieldsRevision;
 }
