@@ -19,6 +19,7 @@ import {
 import { selectActiveRegistrationsByTrip } from "../store/registrationSelectors";
 import { fetchActivities } from "../store/activitiesSlice";
 import TripImageManager from "../components/TripImageManager";
+import CustomFieldManager from "../components/CustomFieldManager";
 
 const TripManagement = () => {
   const { tripId } = useParams();
@@ -902,6 +903,15 @@ const TripManagement = () => {
             onEditSettings={() => setEditingRegistrationSettings(true)}
           />
         ))}
+      {activeTab === "overview" &&
+        !editingRegistrationSettings &&
+        !isEditingTrip && (
+          <CustomFieldManager
+            key={trip.id}
+            tripId={trip.id}
+            customFields={trip.customFields ?? []}
+          />
+        )}
       {activeTab === "registrations" && (
         <section className="trip-management-registrations">
           <h2>Registrations</h2>

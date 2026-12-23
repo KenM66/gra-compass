@@ -1,0 +1,292 @@
+.custom-field-manager {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 990px;
+  margin-top: 24px;
+  margin-bottom: 24px;
+  padding: 24px;
+  background-color: white;
+  border: 1px solid #2f7d32;
+  border-radius: 12px;
+}
+
+.custom-field-manager-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.custom-field-manager-header h2 {
+  margin: 0;
+}
+
+.custom-field-manager-description {
+  color: #666;
+  margin: 12px 0 20px;
+}
+
+.custom-field-empty {
+  padding: 20px;
+  background-color: #f5faf5;
+  border: 1px solid #d9e6d9;
+  border-radius: 8px;
+  color: #555;
+  text-align: center;
+}
+
+.custom-field-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.custom-field-card {
+  padding: 20px;
+  border: 1px solid #d9e6d9;
+  border-radius: 8px;
+  background-color: white;
+}
+
+.custom-field-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.custom-field-card-header h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.custom-field-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.custom-field-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-top: 16px;
+  color: #4b5563;
+  font-size: 14px;
+}
+
+.custom-field-details {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #d9e6d9;
+  color: #555;
+  overflow-wrap: anywhere;
+}
+
+.custom-field-option-list {
+  margin: 8px 0 0;
+  padding-left: 24px;
+}
+
+.custom-field-option-list li {
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+
+.custom-field-editor {
+  margin-top: 24px;
+  padding: 24px;
+  background-color: #f5faf5;
+  border: 1px solid #b8cbb8;
+  border-radius: 10px;
+}
+
+.custom-field-editor h3 {
+  margin: 0 0 24px;
+}
+
+.custom-field-editor-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.custom-field-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+  min-width: 0;
+}
+
+.custom-field-form-group label {
+  font-weight: 600;
+}
+
+.custom-field-form-group input,
+.custom-field-form-group textarea,
+.custom-field-form-group select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 1rem;
+  color: #333;
+  background-color: white;
+  border: 1px solid #b8cbb8;
+  border-radius: 6px;
+}
+
+.custom-field-form-group textarea {
+  resize: vertical;
+  min-height: 70px;
+}
+
+.custom-field-form-group input:focus,
+.custom-field-form-group textarea:focus,
+.custom-field-form-group select:focus {
+  outline: 2px solid #2f7d32;
+  outline-offset: 1px;
+}
+
+.custom-field-form-group input[type="number"] {
+  max-width: 200px;
+}
+
+.custom-field-form-group small,
+.custom-field-options small {
+  color: #666;
+  font-size: 13px;
+}
+
+.custom-field-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.custom-field-required {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 24px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.custom-field-required input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #2f7d32;
+}
+
+.custom-field-options {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid #d9e6d9;
+}
+
+.custom-field-options h4 {
+  margin: 0 0 8px;
+}
+
+.custom-field-option-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  width: 100%;
+}
+
+.custom-field-option-row .custom-field-form-group {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.custom-field-option-row button {
+  flex-shrink: 0;
+  min-height: 42px;
+}
+
+.custom-field-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #d9e6d9;
+}
+
+.trip-management-page .custom-field-manager .custom-field-secondary-button {
+  background-color: white;
+  color: #333;
+  border: 1px solid #aaa;
+}
+
+.trip-management-page
+  .custom-field-manager
+  .custom-field-secondary-button:hover {
+  background-color: #f2f2f2;
+  border-color: #2f7d32;
+}
+
+.custom-field-manager button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.custom-field-editor-fields:disabled {
+  opacity: 0.7;
+}
+
+.custom-field-error {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  color: #c62828;
+  background-color: #fdecec;
+  border: 1px solid #c62828;
+  border-radius: 6px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.custom-field-success {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  color: #2f7d32;
+  background-color: #e8f5e9;
+  border: 1px solid #2f7d32;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .custom-field-manager,
+  .custom-field-editor,
+  .custom-field-card {
+    padding: 16px;
+  }
+
+  .custom-field-form-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .custom-field-metadata {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .custom-field-editor-actions button {
+    flex: 1;
+  }
+}

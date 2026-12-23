@@ -1,0 +1,106 @@
+.custom-field-answers {
+  min-width: 0;
+}
+
+.custom-answer-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 0;
+  border-bottom: 1px solid #d9e6d9;
+}
+
+.custom-answer-row:last-of-type {
+  border-bottom: none;
+}
+
+.custom-answer-question {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.custom-answer-required {
+  color: #a65d00;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.custom-answer-display {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.custom-answer-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.custom-answer-controls textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 80px;
+  padding: 10px;
+  border: 1px solid #b8cbb8;
+  border-radius: 6px;
+  font: inherit;
+  resize: vertical;
+}
+
+.custom-answer-controls small {
+  color: #666;
+  text-align: right;
+}
+
+.custom-answer-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.custom-answer-option input[type="radio"],
+.custom-answer-option input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: #2f7d32;
+}
+
+.registration-details-page .custom-field-answers .custom-answer-clear-button {
+  align-self: flex-start;
+  background-color: white;
+  color: #2f7d32;
+  border: 1px solid #2f7d32;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+}
+
+.custom-field-answers button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.custom-field-answers .custom-field-error {
+  padding: 12px;
+  border-radius: 6px;
+  background-color: #fef2f2;
+  color: #991b1b;
+  overflow-wrap: anywhere;
+}
+
+.custom-field-answers .custom-field-success {
+  padding: 12px;
+  border-radius: 6px;
+  background-color: #f0fdf4;
+  color: #166534;
+}

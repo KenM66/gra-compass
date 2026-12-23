@@ -1,4 +1,11 @@
-import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import {
+  createAsyncThunk,
+  createSlice,
+  isPending,
+  isFulfilled,
+  isRejected,
+} from "@reduxjs/toolkit";
+import { API_BASE_URL } from "../config/api";
 
 export const fetchRegistrationsByTrip = createAsyncThunk(
   "registrations/fetchRegistrationsByTrip",
@@ -257,10 +264,75 @@ export const switchGuestActivitySession = createAsyncThunk(
   },
 );
 
+const saveCustomFieldAnswers = async (
+  { tripId, travelerNumber, answers },
+  guest = false,
+) => {
+  const guestPath = guest ? "/guest" : "";
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/trips/${tripId}/registrations/${travelerNumber}${guestPath}/custom-field-answers`,
+    {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(answers),
+    },
+  );
+
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => null);
+
+    throw new Error(
+      errorBody?.message ||
+        `Failed to save custom field answers (${response.status})`,
+    );
+  }
+
+  return {
+    tripId,
+    registration: await response.json(),
+  };
+};
+
+export const saveTravelerCustomFieldAnswers = createAsyncThunk(
+  "registrations/saveTravelerCustomFieldAnswers",
+  async (args) => saveCustomFieldAnswers(args),
+);
+
+export const saveGuestCustomFieldAnswers = createAsyncThunk(
+  "registrations/saveGuestCustomFieldAnswers",
+  async (args) => saveCustomFieldAnswers(args, true),
+);
+
+const trackedRegistrationRequests = [
+  fetchRegistrationsByTrip,
+  createRegistration,
+  updateRegistration,
+  deactivateTraveler,
+  reactivateTraveler,
+  reserveGuestActivity,
+  cancelGuestActivity,
+  reserveTravelerActivity,
+  cancelTravelerActivity,
+  switchTravelerActivitySession,
+  switchGuestActivitySession,
+  saveTravelerCustomFieldAnswers,
+  saveGuestCustomFieldAnswers,
+];
+
+const getRequestTripId = (action) => {
+  const arg = action.meta.arg;
+
+  return typeof arg === "string" ? arg : arg.tripId;
+};
+
 const initialState = {
   byTrip: {},
   status: "idle",
   error: null,
+  pendingRequestsByTrip: {},
 };
 
 const registrationsSlice = createSlice({
@@ -300,6 +372,29 @@ const registrationsSlice = createSlice({
           registrations.push(registration);
         }
       })
+      .addCase(saveTravelerCustomFieldAnswers.fulfilled, (state, action) => {
+        const { tripId, registration } = action.payload;
+
+        const existing = state.byTrip[tripId]?.find(
+          (item) => item.travelerNumber === registration.travelerNumber,
+        );
+
+        if (existing) {
+          existing.customFieldAnswers = registration.customFieldAnswers ?? [];
+        }
+      })
+      .addCase(saveGuestCustomFieldAnswers.fulfilled, (state, action) => {
+        const { tripId, registration } = action.payload;
+
+        const existing = state.byTrip[tripId]?.find(
+          (item) => item.travelerNumber === registration.travelerNumber,
+        );
+
+        if (existing?.guest && registration.guest) {
+          existing.guest.customFieldAnswers =
+            registration.guest.customFieldAnswers ?? [];
+        }
+      })
       .addMatcher(
         (action) =>
           updateRegistration.fulfilled.match(action) ||
@@ -327,8 +422,43 @@ const registrationsSlice = createSlice({
             registrations[index] = registration;
           }
         },
+      )
+      .addMatcher(
+        isPending(...trackedRegistrationRequests),
+        (state, action) => {
+          const tripId = getRequestTripId(action);
+
+          state.pendingRequestsByTrip ??= {};
+          state.pendingRequestsByTrip[tripId] ??= {};
+
+          state.pendingRequestsByTrip[tripId][action.meta.requestId] = true;
+        },
+      )
+      .addMatcher(
+        (action) =>
+          isFulfilled(...trackedRegistrationRequests)(action) ||
+          isRejected(...trackedRegistrationRequests)(action),
+        (state, action) => {
+          const tripId = getRequestTripId(action);
+
+          const pendingRequests = state.pendingRequestsByTrip?.[tripId];
+
+          if (!pendingRequests) {
+            return;
+          }
+
+          delete pendingRequests[action.meta.requestId];
+
+          if (Object.keys(pendingRequests).length === 0) {
+            delete state.pendingRequestsByTrip[tripId];
+          }
+        },
       );
   },
 });
+
+export const selectRegistrationRequestsPending = (state, tripId) =>
+  Object.keys(state.registrations.pendingRequestsByTrip?.[tripId] ?? {})
+    .length > 0;
 
 export default registrationsSlice.reducer;
